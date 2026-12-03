@@ -100,24 +100,68 @@ autor del proyecto antes de incluirse en el repositorio final.
 
 Instalado VirtualBox
 Descargado Debian --> https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso
-Firma: -----BEGIN PGP SIGNATURE-----
 
-iQIzBAABCAAdFiEE35ucSeqpKYQyWJ122ofoDWKUvpsFAmsB3ywACgkQ2ofoDWKU
-vpudtBAAwVwUyE4IRDimu4516NaMKrpZ5PtldXWq0Vj9+m4HobFrQBuqIVuiWzBJ
-XnuYT1uJS0r8uaDA454mhBYm2KSbgXWO2YMZ8Awb7muBwcHDxtvE6Makey69JGrV
-4eMzPwyseDC0IznkMl9n84DgaZVKfS/qlTiNjsUvQcVWHTOV+QrQXNUYr06K/VR3
-TuMkkj8zNBRvQcNjhGgFDsK51TmgKniyf9Ur9LQvZ0FTf7pV/pppVsBXpRkZsYOH
-fU78G3NLwmxHOhxLDFQzwid7bgfMH1suPhtl8xdxPq/ylVDqyeIQIEf6xm62kz80
-UcYexYNoIj7iDyn+NZMbRnNPZytYJf8E42ttJqFKESx2/cbDqFIIXiafFfoAzqHQ
-6EBbaBV0DL2WisN1uis72n/nGDouGOW28QDkVBBz7QNjy07jBpAhdpxTgHcbd+LF
-Y9jSGOfly8QnEzTkz+2sSGS8rgdgNuSB3lPXqmt00Pcrh9yjYr8asURJlxVlpQH8
-Z/qc8z1PhFyidm386JtJa587LKqWtgzmoiCNC5Qppp+Cd4P5/w030B5+APhLcw5f
-6D/ZXyqHRDBcYui1LusP35Lc4cIsUDkzfxmTaq6+LCEMx53uKwk/j2MiovB1V0BL
-/6Wk1m6yLz0PsqyYmpxwH9MrSfsI8L5BYJAnwc7t+afiStwxuBE=
-=Rs9k
------END PGP SIGNATURE-----
-.
-.
+Realizado sha512sum debian-13.
+    -> 825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb  debian-13.8.0-amd64-netinst.iso
+Clave Sha512sum web debian https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA512SUMS
+    -> 825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb  debian-13.8.0-amd64-netinst.iso
+
+A parte de visualmente, hacemos en consola 
+    sha512sum debian-13.8.0-amd64-netinst.iso | grep -q 825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb && echo "COINCIDE - ISO verificado" || echo "NO COINCIDE - algo va mal"
+        -> COINCIDE - ISO verificado    
+
+
+Instalación de Debian en VirtualBox
+Descarga la ISO netinst de Debian y verifica su integridad calculando el SHA-512 y comparándolo con el valor publicado en SHA512SUMS.
+Crea una máquina virtual en VirtualBox:
+Nombre: Inception
+Tipo y versión: Debian de 64 bits
+Desmarca instalación desatendida para hacer la instalación manual.
+Memoria: 4 GB
+Procesadores: 2
+Disco virtual: 20 GB (el disco aparece como unos 21,5 GB en el instalador).
+EFI desactivado.
+Inicia la VM desde la ISO y selecciona Install para instalar en modo texto.
+Configura idioma, ubicación y teclado según corresponda.
+Configura la red:
+Nombre de dominio: dejar vacío.
+Mirror: país España y servidor sugerido deb.debian.org.
+Proxy HTTP: dejar vacío.
+Crea las credenciales locales. Cada persona debe elegir sus propias contraseñas; no las incluyas en el README ni en Git.
+Particiona el disco virtual:
+Guiado — utilizar todo el disco.
+Selecciona el disco virtual de la VM.
+Todos los ficheros en una partición.
+En este caso se creó una partición ext4 para / y una partición de intercambio.
+Confirma escribir los cambios en el disco.
+Cuando pregunte por medios de instalación adicionales, selecciona No.
+En selección de software, deja SSH server y utilidades estándar del sistema; deja desmarcados el escritorio, los entornos de escritorio, servidor web, servidor de impresión y Debian Blend.
+Acepta instalar GRUB en el disco virtual principal, normalmente /dev/sda.
+Al finalizar, selecciona Continuar para reiniciar. Comprueba que la unidad óptica de VirtualBox esté vacía para arrancar desde el disco virtual.
+
+
+
+
+getent group              # todos los grupos del sistema (/etc/group)
+getent passwd             # todos los usuarios (/etc/passwd)
+getent group sudo         # qué usuarios pertenecen al grupo sudo
+groups                    # grupos de TU usuario actual
+groups aitorres           # grupos de un usuario concreto
+id aitorres               # uid, gid y todos los grupos de un usuario
+whoami                    # con qué usuario estás en la sesión
+
+instalamso sudo
+
+
+
+
+
+
+
+
+
+
+
 
 
 Borrador de issues, en orden

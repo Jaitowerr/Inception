@@ -153,7 +153,89 @@ whoami                    # con qué usuario estás en la sesión
 instalamso sudo
 
 
+Instalar Docker Engine y Docker Compose en Debian
+Docker se instaló desde el repositorio oficial de Docker para Debian. En esta VM, Debian usa el nombre de versión trixie.
 
+1. Instalar los paquetes necesarios
+bash
+Copiar
+sudo apt update
+sudo apt install -y ca-certificates curl
+Pruebe:
+|
+2. Añadir la clave oficial de Docker
+bash
+Copiar
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+Pruebe:
+|
+La clave se guarda en /etc/apt/keyrings/docker.asc y permite que APT verifique los paquetes del repositorio.
+
+3. Añadir el repositorio de Docker
+El siguiente comando detecta automáticamente la arquitectura del sistema y el nombre de la versión Debian:
+
+bash
+Copiar
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+Pruebe:
+|
+Actualizar la lista de paquetes:
+
+bash
+Copiar
+sudo apt update
+Pruebe:
+|
+4. Instalar Docker Engine, Docker CLI, Buildx y Compose
+bash
+Copiar
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+Pruebe:
+|
+5. Comprobar las versiones instaladas y el funcionamiento
+bash
+Copiar
+docker --version
+docker compose version
+sudo docker run hello-world
+Pruebe:
+|
+La prueba debe mostrar Hello from Docker!. En esta instalación se obtuvo Docker Engine 29.10.1 y Docker Compose v5.8.1.
+
+6. Permitir que el usuario ejecute Docker sin sudo
+Añadir el usuario al grupo docker:
+
+bash
+Copiar
+sudo usermod -aG docker aitorres
+Pruebe:
+|
+El cambio no se aplica a la sesión abierta. Cerrar la sesión SSH:
+
+bash
+Copiar
+exit
+Pruebe:
+|
+Volver a conectarse desde PowerShell en Windows, usando el reenvío de puertos SSH configurado en VirtualBox:
+
+powershell
+Copiar
+ssh -p 2222 aitorres@127.0.0.1
+Pruebe:
+|
+Ya dentro de Debian, comprobar Docker sin sudo:
+
+bash
+Copiar
+docker run hello-world
+Pruebe:
+|
+La prueba debe terminar con Hello from Docker!.
+
+Nota: hello-world descarga y ejecuta una imagen de prueba para verificar Docker. No es una imagen de los servicios de Inception; las imágenes del proyecto se construirán localmente a partir de nuestros Dockerfiles.
 
 
 

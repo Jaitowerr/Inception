@@ -102,7 +102,6 @@ autor del proyecto antes de incluirse en el repositorio final.
 
 
 Borrador de issues, en orden
-Confirmar el entorno de evaluación — preguntar si aceptan WSL2 o exigen Debian en VirtualBox.
 Instalar Debian en VirtualBox — crear la VM y dejar una instalación limpia que se pueda reproducir.
 Documentar y respaldar la VM base — guardar una instantánea antes de instalar herramientas del proyecto; no incluir datos personales en el repositorio.
 Preparar Git y la estructura inicial — crear README.md, Makefile y srcs/.

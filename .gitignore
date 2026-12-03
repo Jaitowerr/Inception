@@ -1,1 +1,2 @@
-find . -name "*:Zone.Identifier" -type f -delete
+find . -name "*:Zone.Identifier" -type f -deletedebian-13.8.0-amd64-netinst.iso
+debian.zip

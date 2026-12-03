@@ -98,7 +98,26 @@ autor del proyecto antes de incluirse en el repositorio final.
 
 
 
+Instalado VirtualBox
+Descargado Debian --> https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso
+Firma: -----BEGIN PGP SIGNATURE-----
 
+iQIzBAABCAAdFiEE35ucSeqpKYQyWJ122ofoDWKUvpsFAmsB3ywACgkQ2ofoDWKU
+vpudtBAAwVwUyE4IRDimu4516NaMKrpZ5PtldXWq0Vj9+m4HobFrQBuqIVuiWzBJ
+XnuYT1uJS0r8uaDA454mhBYm2KSbgXWO2YMZ8Awb7muBwcHDxtvE6Makey69JGrV
+4eMzPwyseDC0IznkMl9n84DgaZVKfS/qlTiNjsUvQcVWHTOV+QrQXNUYr06K/VR3
+TuMkkj8zNBRvQcNjhGgFDsK51TmgKniyf9Ur9LQvZ0FTf7pV/pppVsBXpRkZsYOH
+fU78G3NLwmxHOhxLDFQzwid7bgfMH1suPhtl8xdxPq/ylVDqyeIQIEf6xm62kz80
+UcYexYNoIj7iDyn+NZMbRnNPZytYJf8E42ttJqFKESx2/cbDqFIIXiafFfoAzqHQ
+6EBbaBV0DL2WisN1uis72n/nGDouGOW28QDkVBBz7QNjy07jBpAhdpxTgHcbd+LF
+Y9jSGOfly8QnEzTkz+2sSGS8rgdgNuSB3lPXqmt00Pcrh9yjYr8asURJlxVlpQH8
+Z/qc8z1PhFyidm386JtJa587LKqWtgzmoiCNC5Qppp+Cd4P5/w030B5+APhLcw5f
+6D/ZXyqHRDBcYui1LusP35Lc4cIsUDkzfxmTaq6+LCEMx53uKwk/j2MiovB1V0BL
+/6Wk1m6yLz0PsqyYmpxwH9MrSfsI8L5BYJAnwc7t+afiStwxuBE=
+=Rs9k
+-----END PGP SIGNATURE-----
+.
+.
 
 
 Borrador de issues, en orden

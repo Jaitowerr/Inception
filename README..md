@@ -142,6 +142,18 @@ Al finalizar, selecciona Continuar para reiniciar. Comprueba que la unidad ópti
 
 
 
+getent group              # todos los grupos del sistema (/etc/group)
+getent passwd             # todos los usuarios (/etc/passwd)
+getent group sudo         # qué usuarios pertenecen al grupo sudo
+groups                    # grupos de TU usuario actual
+groups aitorres           # grupos de un usuario concreto
+id aitorres               # uid, gid y todos los grupos de un usuario
+whoami                    # con qué usuario estás en la sesión
+
+instalamso sudo
+
+
+
 
 
 

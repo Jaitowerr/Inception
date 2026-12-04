@@ -240,6 +240,61 @@ Nota: hello-world descarga y ejecuta una imagen de prueba para verificar Docker.
 
 
 
+## Diseño de la infraestructura (servicios, red y volúmenes)
+
+Tres servicios, cada uno en su propio contenedor, construidos con Dockerfiles
+propios a partir de imágenes base Alpine o Debian (sin `latest`). Cada imagen
+tendrá el mismo nombre que su servicio:
+
+- `nginx`: único punto de entrada, TLS en el puerto 443.
+- `wordpress`: WordPress con PHP-FPM, sin nginx.
+- `mariadb`: base de datos utilizada por WordPress.
+
+Los tres se comunican por una red Docker dedicada (sin `network: host` ni
+`links`). Los contenedores se reinician en caso de fallo.
+
+Dos volúmenes nombrados de Docker (sin bind mounts), con sus datos en
+`/home/aitorres/data` del host:
+
+- `mariadb_data`: datos de la base de datos.
+- `wordpress_data`: archivos del sitio WordPress.
+
+Estructura prevista:
+
+srcs/
+├── docker-compose.yml
+└── requirements/
+    ├── mariadb/
+    │   └── Dockerfile
+    ├── wordpress/
+    │   └── Dockerfile
+    └── nginx/
+        └── Dockerfile
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

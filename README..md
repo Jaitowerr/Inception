@@ -240,7 +240,215 @@ Nota: hello-world descarga y ejecuta una imagen de prueba para verificar Docker.
 
 
 
+## Diseño de la infraestructura (servicios, red y volúmenes)
 
+Tres servicios, cada uno en su propio contenedor, construidos con Dockerfiles
+propios a partir de imágenes base Alpine o Debian (sin `latest`). Cada imagen
+tendrá el mismo nombre que su servicio:
+
+- `nginx`: único punto de entrada, TLS en el puerto 443.
+- `wordpress`: WordPress con PHP-FPM, sin nginx.
+- `mariadb`: base de datos utilizada por WordPress.
+
+Los tres se comunican por una red Docker dedicada (sin `network: host` ni
+`links`). Los contenedores se reinician en caso de fallo.
+
+Dos volúmenes nombrados de Docker (sin bind mounts), con sus datos en
+`/home/aitorres/data` del host:
+
+- `mariadb_data`: datos de la base de datos.
+- `wordpress_data`: archivos del sitio WordPress.
+
+Estructura prevista:
+
+srcs/
+├── docker-compose.yml
+└── requirements/
+    ├── mariadb/
+    │   └── Dockerfile
+    ├── wordpress/
+    │   └── Dockerfile
+    └── nginx/
+        └── Dockerfile
+
+
+
+mkdir -p: ¿qué significa la -p?
+mkdir crea carpetas. La opción -p hace que también cree las carpetas intermedias que falten y que no dé error si la carpeta ya existe.
+
+
+¿Qué es un Dockerfile?
+Un Dockerfile es un archivo de texto con instrucciones para construir una imagen Docker propia. Es una especie de receta: indica qué sistema base usar, qué paquetes instalar y qué configuración copiar o preparar. Docker lee esas instrucciones y crea una imagen; luego se puede arrancar un contenedor a partir de esa imagen.
+
+En este proyecto, el enunciado pide construir las imágenes de los servicios nosotros mismos. Por eso MariaDB no se instala directamente en Debian anfitrión: se instala dentro de la imagen que construiremos para el contenedor MariaDB. La VM solo necesita Docker, ya instalado.
+
+El lenguaje no es un lenguaje de programación general: es la sintaxis de instrucciones de Dockerfile, como FROM, RUN y COPY. Cada instrucción describe un paso de construcción.
+
+Qué haremos en la issue 6-crear-mariadb
+Esta issue implementa el servicio MariaDB, no toda la infraestructura de una vez:
+
+Crear la carpeta del servicio.
+Escribir su Dockerfile propio.
+Preparar la configuración de MariaDB y el script que inicializa la base de datos.
+Más adelante, conectar el servicio con Compose y añadir persistencia.
+
+
+Qué es un Dockerfile y por qué existe
+Docker ejecuta contenedores, y un contenedor se crea a partir de una imagen (una "plantilla" congelada: sistema base + paquetes + configuración). Un Dockerfile es el archivo de texto donde describes cómo construir esa imagen paso a paso.
+
+La idea clave: el Dockerfile es la receta, la imagen es el plato cocinado, el contenedor es el plato en marcha. Se escribe porque es reproducible y auditable: cualquiera puede leer el texto y reconstruir la misma imagen; para Inception, además, el subject exige escribir tus propios Dockerfiles en vez de descargar imágenes ajenas.
+
+Cómo se escribe
+Es un archivo de texto plano, sin extensión, llamado exactamente Dockerfile. Cada línea es una instrucción:
+
+dockerfile
+Copiar
+INSTRUCCIÓN argumento
+Pruebe:
+|
+Las instrucciones se escriben en mayúsculas por convención, y se ejecutan de arriba abajo: cada una crea una capa que Docker guarda en caché (si cambias una línea, solo se re-ejecutan esa y las siguientes).
+
+Las instrucciones clave
+dockerfile
+Copiar
+FROM debian:bookworm
+Pruebe:
+|
+Punto de partida: la imagen base sobre la que construyes. Siempre es la primera. Aquí se elige la base (Alpine o Debian) y su versión, nunca latest.
+
+dockerfile
+Copiar
+RUN apt-get update
+Pruebe:
+|
+Ejecuta un comando durante la construcción (dentro de la imagen que se está creando). Se usa para instalar paquetes, crear usuarios, dar permisos...
+
+dockerfile
+Copiar
+COPY conf/override.cnf /etc/mysql/mariadb.conf.d/
+Pruebe:
+|
+Copia un archivo de tu carpeta al interior de la imagen. Es como "meter" tu configuración dentro del futuro contenedor.
+
+dockerfile
+Copiar
+WORKDIR /app
+Pruebe:
+|
+Cambia el directorio de trabajo: los siguientes COPY, RUN... ocurren ahí dentro.
+
+dockerfile
+Copiar
+ENV MYSQL_ROOT_PASSWORD=xxx
+Pruebe:
+|
+Define una variable de entorno disponible en construcción y ejecución. Ojo: lo escrito aquí queda a la vista en la imagen, por eso el subject prohíbe contraseñas en el Dockerfile; las credenciales van por otro camino (variables inyectadas en tiempo de ejecución / secrets).
+
+dockerfile
+Copiar
+EXPOSE 3306
+Pruebe:
+|
+Documenta qué puerto usará el contenedor. No abre nada por sí solo; es informativo y sirve para que los contenedores de la misma red sepan con quién hablan.
+
+dockerfile
+Copiar
+ENTRYPOINT ["/usr/local/bin/init-mariadb.sh"]
+Pruebe:
+|
+El proceso principal que corre cuando arranca un contenedor de esta imagen. Docker mantiene ese proceso vivo mientras exista: si muere, el contenedor se para (y con la política de reinicio, se relanza).
+
+Tu Dockerfile de MariaDB, línea a línea
+dockerfile
+Copiar
+FROM debian:bookworm
+Pruebe:
+|
+Parte de Debian 12 como base.
+
+dockerfile
+Copiar
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends mariadb-server && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+Pruebe:
+|
+Instala MariaDB dentro de la imagen (esto responde a tu duda: no se instala en Debian anfitrión, se instala al construir). El \ encadena líneas; limpiar las listas de apt deja la imagen más pequeña.
+
+dockerfile
+Copiar
+COPY conf/override.cnf /etc/mysql/mariadb.conf.d/60-override.cnf
+COPY tools/init-mariadb.sh /usr/local/bin/init-mariadb.sh
+Pruebe:
+|
+Mete tu configuración y tu script de arranque dentro de la imagen. Estos dos archivos aún no existen: es lo siguiente que creamos.
+
+dockerfile
+Copiar
+RUN chmod +x /usr/local/bin/init-mariadb.sh
+Pruebe:
+|
+Le da permiso de ejecución al script.
+
+dockerfile
+Copiar
+EXPOSE 3306
+Pruebe:
+|
+MariaDB habla por el 3306.
+
+dockerfile
+Copiar
+ENTRYPOINT ["/usr/local/bin/init-mariadb.sh"]
+Pruebe:
+|
+Al arrancar el contenedor se ejecuta tu script, que preparará la base de datos y dejará mysqld como proceso principal (nunca tail -f ni bucles: está prohibido y además es lo correcto con PID 1).
+
+
+
+
+
+
+srcs/requirements/mariadb/conf/override.cnf
+  [mysqld]
+bind-address = 0.0.0.0
+port = 3306
+skip-name-resolve
+
+Qué es esto y por qué hace falta
+Es un archivo de configuración de MariaDB, formato tipo INI: secciones entre corchetes y pares clave = valor. La sección [mysqld] configura el demonio servidor (el proceso que arranca el contenedor).
+MariaDB en Debian lee sus archivos de /etc/mysql/mariadb.conf.d/ en orden alfabético y el último manda. El de Debian (50-server.cnf) trae bind-address = 127.0.0.1: solo aceptaría conexiones desde dentro del propio contenedor. El nuestro se llama 60-override.cnf a propósito: se carga después y sobrescribe esa línea.
+bind-address = 0.0.0.0: acepta conexiones desde la red Docker (así llegará WordPress). Solo es accesible dentro de la red interna; no publica el puerto a internet, eso se decide en Compose.
+skip-name-resolve: no pierde tiempo resolviendo nombres DNS para cada conexión; los permisos se comprueban por IP. Detalle de rendimiento típico en contenedores.
+Fíjate que aquí tampoco hay contraseñas: son ajustes de red, no secretos.
+
+
+
+srcs/requirements/mariadb/tools/init-mariadb.sh:
+  Qué hace y por qué así
+#!/bin/sh + set -e: es un script de shell; con set -e se aborta al primer error en vez de continuar roto.
+Las 4 variables con :?: si Compose no las inyecta, el contenedor se para con un mensaje claro. Las contraseñas nunca están escritas aquí: llegan en tiempo de ejecución desde el .env de Compose (así se cumple "no passwords in Dockerfiles"; este script tampoco las guarda, solo las usa).
+Inicialización solo la primera vez: mariadb-install-db prepara la estructura interna de la base de datos. Se comprueba si $DATA_DIR/mysql ya existe porque ese directorio vive en el volumen nombrado: el segundo arranque lo encuentra lleno y no toca nada, ahí está la persistencia.
+Servidor temporal en segundo plano: para crear la base de datos y el usuario de WordPress hace falta un MariaDB funcionando; se arranca con --skip-networking (nadie más puede conectar durante el setup) y se apaga limpio al acabar.
+Espera con límite (30 intentos): hay que esperar a que acepte conexiones, pero con contador y exit 1; así queda claro que no es un bucle infinito de los prohibidos por el subject.
+exec mysqld --user=mysql: exec reemplaza el script por el servidor real, que queda como proceso principal (PID 1) del contenedor. El contenedor vive mientras viva el servidor, y si muere, Docker lo reinicia por la política que pondremos en Compose. Nada de tail -f ni trucos.
+
+
+Cambiamos el nombre de override a 60-override.cnf  Por qué¿?¿
+Porque mariadb peude leer varios archivos a la vez y el 60 cuando vaya a leer varios, los ordena de menor a mayor, asi este config de mariadb lo leerá en su momento y antes otros archivos.
+
+
+Dentro de Vm tiene mi git el Inception, 
+  https://github.com/Jaitowerr/Inception.git
+git pull actualiza, user:
+  Jaitowerr
+Contraseña, el token clasic que hemso generado:
+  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
+y se actualiza 
+
+
+s
 
 
 

@@ -439,6 +439,40 @@ Cambiamos el nombre de override a 60-override.cnf  Por qué¿?¿
 Porque mariadb peude leer varios archivos a la vez y el 60 cuando vaya a leer varios, los ordena de menor a mayor, asi este config de mariadb lo leerá en su momento y antes otros archivos.
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 Dentro de Vm tiene mi git el Inception, 
   https://github.com/Jaitowerr/Inception.git
 git pull actualiza, user:
@@ -446,6 +480,30 @@ git pull actualiza, user:
 Contraseña, el token clasic que hemso generado:
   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
 y se actualiza 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

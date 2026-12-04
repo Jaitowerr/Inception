@@ -504,12 +504,46 @@ El cambio fue mover la inicialización —servidor temporal, creación de base d
 
 
 
+En un script .sh, la estructura básica es:
+
+sh
+Copiar
+if [ condición ]; then
+    # Se ejecuta si la condición es verdadera
+else
+    # Se ejecuta si la condición es falsa
+fi
+Pruebe:
+|
+if inicia la condición.
+[ condición ] la comprueba; los espacios dentro de los corchetes son necesarios.
+then marca el comienzo de las órdenes que se ejecutan si se cumple.
+else es opcional: sirve para el caso contrario.
+fi cierra el bloque if (if escrito al revés).
+
+En nuestro script, la condición es:
+sh
+Copiar
+if [ ! -d "$DATA_DIR/mysql" ]; then
+
+|
+-d comprueba si existe un directorio; ! niega la condición. Por tanto, lo que va entre then y fi se ejecuta si no existe ese directorio, es decir, en la inicialización del volumen vacío.
 
 
+El recorrido, de arriba abajo
+El script empieza y le dice a la shell que lo interprete. Después activa una regla: si una orden falla, el script se detiene. Así no sigue como si todo hubiera salido bien.
+Comprueba las cuatro variables que necesita MariaDB: las contraseñas, el nombre de la base de datos y el usuario. Si alguna falta, muestra el mensaje correspondiente y se detiene.
+Define dos rutas para usarlas más adelante: dónde guarda MariaDB sus datos y dónde colocará el socket, que es un mecanismo de comunicación local.
+Prepara la carpeta del socket. mkdir -p crea la carpeta y cualquier carpeta intermedia que falte. Si ya existe, no da error por eso y la deja como está. Después, chown asigna esa carpeta al usuario mysql.
+Llega al if que mira los datos de MariaDB. La condición pregunta: “¿No existe el directorio interno de datos?”.
+Si no existe, el if entra en el bloque: es el primer arranque con el volumen vacío, así que prepara allí los datos iniciales.
+Si ya existe, no entra en ese bloque: interpreta que los datos ya estaban guardados.
+En la versión corregida que estamos planteando, solo en el primer caso se iniciaría temporalmente MariaDB. El until preguntaría repetidamente si ese servidor ya responde. Mientras no responda, ejecuta lo que hay entre do y done: cuenta un intento y espera un segundo. Si llega al límite de intentos, muestra un error y termina; si MariaDB responde, sale del bucle.
+Cuando el servidor temporal responde, el script crea la base de datos y el usuario, aplica sus permisos y luego apaga ese servidor temporal ordenadamente.
+Al salir del if, el script sigue con lo que queda debajo, tanto si era el primer arranque como si los datos ya existían. Arranca MariaDB de forma normal y la deja como proceso principal del contenedor.
+No hay un else explícito: en el segundo arranque, cuando la carpeta ya existe, el script simplemente salta la inicialización y continúa con el arranque normal.
 
-
-
-
+Importante: el archivo que revisé antes todavía tiene la inicialización de d
 
 
 

@@ -444,11 +444,185 @@ Dentro de Vm tiene mi git el Inception,
 git pull actualiza, user:
   Jaitowerr
 Contraseña, el token clasic que hemso generado:
-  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
+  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
 y se actualiza 
 
 
-s
+
+Tres piezas: docker build es el comando — lee el Dockerfile y ejecuta sus instrucciones para fabricar una imagen (una plantilla congelada, con Debian + MariaDB + tus archivos dentro). -t mariadb es la etiqueta: el nombre con el que guardas esa imagen (de tag); sin él, Docker la llama por el ID. srcs/requirements/mariadb es el contexto de build: la carpeta que Docker te "manda" al constructor; por eso los COPY solo pueden copiar cosas de ahí dentro, y por eso el Dockerfile vive junto a sus archivos.
+
+Qué más puede acompañar a build
+-f ruta/Dockerfile
+Usa un Dockerfile con otro nombre/ubicación
+No lo llames Dockerfile
+--no-cache
+Rehace todas las capas desde cero
+Cambies algo y dudes si usó lo viejo
+--pull
+Vuelve a bajar la base antes de construir
+Quieras la versión más nueva de Debian
+--build-arg K=V
+Pasa una variable al build
+Necesites algo solo al construir (ojo: no es sitio para contraseñas, quedan grabadas en la imagen)
+En nuestro flujo casi siempre será el simple: docker build -t nombre ruta/.
+
+El ciclo completo — build no va solo
+docker build -t X ruta/
+Crea la imagen desde el Dockerfile
+Fabricar el molde
+docker run X
+Crea y arranca un contenedor desde la imagen
+Vaciar hormigón en el molde
+docker ps
+Ver contenedores corriendo (-a incluye parados)
+Qué casas están habitadas
+docker logs nombre
+Ver lo que el contenedor escupe por terminal
+Escuchar lo que pasa dentro
+docker exec -it nombre bash
+Entrar dentro de un contenedor vivo
+Entrar en la casa y mirar
+docker stop / start
+Parar / arrancar un contenedor existente
+Apagar y encender
+docker rm nombre
+Borrar contenedor (la imagen queda)
+Demoler la casa
+docker rmi X
+Borrar la imagen
+Romper el molde
+docker images
+Listar imágenes que tienes
+Inventario de moldes
+La distinción clave que separa a quien entiende Docker de quien no: imagen = plantilla inmutable; contenedor = instancia viva (o parada) de esa plantilla. De una imagen nacen muchos contenedores; borras el contenedor y los datos que no estén en un volumen se pierden — exactamente por eso el proyecto monta MariaDB sobre un volumen.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Modificamos init-mariadb.sh porque antes intentaba crear la base de datos y cambiar las contraseñas en cada arranque. Tras el primer arranque, MariaDB ya conserva esos datos y el script podía fallar al volver a arrancar.
+
+El cambio fue mover la inicialización —servidor temporal, creación de base de datos y usuarios, y apagado del servidor temporal— dentro del if que detecta un directorio de datos vacío. En cada arranque, después de eso, el script ejecuta mysqld como proceso principal.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -471,6 +645,8 @@ Verificar persistencia y recuperación — reiniciar contenedores y comprobar qu
 Completar USER_DOC.md y DEV_DOC.md.
 Revisar todos los requisitos obligatorios con una checklist.
 Intentar los bonus, solo cuando la parte obligatoria funcione perfectamente: Redis, FTP, sitio estático, Adminer y un servicio justificado.
+
+
 
 
 

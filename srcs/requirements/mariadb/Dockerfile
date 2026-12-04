@@ -5,7 +5,7 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-COPY conf/override.cnf /etc/mysql/mariadb.conf.d/60-override.cnf
+COPY conf/60-override.cnf /etc/mysql/mariadb.conf.d/60-override.cnf
 COPY tools/init-mariadb.sh /usr/local/bin/init-mariadb.sh
 RUN chmod +x /usr/local/bin/init-mariadb.sh
 

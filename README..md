@@ -549,24 +549,27 @@ Importante: el archivo que revisé antes todavía tiene la inicialización de d
 
 COMPROBACIONES DOCKFILE:
 Para ver todos los contenedores, incluidos los detenidos:
-
 bash
-Copiar
 docker ps -a
 
 Para ver solo los que están ejecutándose:
-
 bash
-Copiar
 docker ps
 
 para ver cuánto ocupan las imágenes, contenedores, volúmenes y caché:
-
 bash
-Copiar
 docker system df
 
+Para ver las imágenes guardadas
+docker image ls
 
+Para eliminar imagenes vistas con ls:
+docker rmi hello-world:latest
+docker rmi mariadb:latest
+
+Para borrar contenedores
+docker rm $nombre/NAME:
+docker rm hello-world
 
 Conceptos Docker para el README
 Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:test es la imagen de prueba con Debian y MariaDB.

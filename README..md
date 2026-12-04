@@ -547,9 +547,33 @@ Importante: el archivo que revisé antes todavía tiene la inicialización de d
 
 
 
+COMPROBACIONES DOCKFILE:
+Para ver todos los contenedores, incluidos los detenidos:
+
+bash
+Copiar
+docker ps -a
+
+Para ver solo los que están ejecutándose:
+
+bash
+Copiar
+docker ps
+
+para ver cuánto ocupan las imágenes, contenedores, volúmenes y caché:
+
+bash
+Copiar
+docker system df
 
 
 
+Conceptos Docker para el README
+Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:test es la imagen de prueba con Debian y MariaDB.
+Contenedor: instancia creada a partir de una imagen; es donde el programa se ejecuta. mariadb-test es el contenedor que está ejecutando el servidor MariaDB. Una imagen puede servir para crear varios contenedores.
+Volumen local: almacenamiento que Docker mantiene separado del contenedor. Sirve para conservar datos aunque se elimine y se vuelva a crear el contenedor. Por ahora docker system df indica que no tenemos volúmenes; los añadiremos con Compose.
+Caché de build: capas que Docker conserva de construcciones anteriores. Si una parte no ha cambiado, Docker puede reutilizarla y construir más rápido. No es el almacenamiento persistente de la base de datos: para eso usaremos un volumen.
+Como analogía: la imagen es el plano y los materiales preparados; el contenedor es la casa construida y en uso; el volumen es el almacén separado donde guardas lo que no quieres perder si reconstruyes la casa; y la caché son piezas de construcción que Docker guarda para no repetir trabajo.
 
 
 

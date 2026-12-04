@@ -435,7 +435,8 @@ Espera con límite (30 intentos): hay que esperar a que acepte conexiones, pero 
 exec mysqld --user=mysql: exec reemplaza el script por el servidor real, que queda como proceso principal (PID 1) del contenedor. El contenedor vive mientras viva el servidor, y si muere, Docker lo reinicia por la política que pondremos en Compose. Nada de tail -f ni trucos.
 
 
-
+Cambiamos el nombre de override a 60-override.cnf  Por qué¿?¿
+Porque mariadb peude leer varios archivos a la vez y el 60 cuando vaya a leer varios, los ordena de menor a mayor, asi este config de mariadb lo leerá en su momento y antes otros archivos.
 
 
 

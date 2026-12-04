@@ -498,60 +498,26 @@ La distinción clave que separa a quien entiende Docker de quien no: imagen = pl
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 Modificamos init-mariadb.sh porque antes intentaba crear la base de datos y cambiar las contraseñas en cada arranque. Tras el primer arranque, MariaDB ya conserva esos datos y el script podía fallar al volver a arrancar.
 
 El cambio fue mover la inicialización —servidor temporal, creación de base de datos y usuarios, y apagado del servidor temporal— dentro del if que detecta un directorio de datos vacío. En cada arranque, después de eso, el script ejecuta mysqld como proceso principal.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

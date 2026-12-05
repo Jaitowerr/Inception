@@ -473,15 +473,6 @@ Porque mariadb peude leer varios archivos a la vez y el 60 cuando vaya a leer va
 
 
 
-Dentro de Vm tiene mi git el Inception, 
-  https://github.com/Jaitowerr/Inception.git
-git pull actualiza, user:
-  Jaitowerr
-Contraseña, el token clasic que hemso generado:
-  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
-y se actualiza 
-
-
 
 
 
@@ -639,33 +630,101 @@ Como analogía: la imagen es el plano y los materiales preparados; el contenedor
 
 
 
+docker run -d --name mariadb-test \
+  -e MYSQL_ROOT_PASSWORD=test-root-123 \
+  -e MYSQL_DATABASE=wordpress \
+  -e MYSQL_USER=wpuser \
+  -e MYSQL_PASSWORD=test-wp-123 \
+  mariadb:test
+docker logs mariadb-test
 
 
 
 
 
+docker build -t wordpress:test srcs/requirements/wordpress/
+
+docker network create inception-net && docker network ls
+
+
+
+docker run -d --name wordpress-test \
+  --network inception-net \
+  -e DB_NAME=wordpress \
+  -e DB_USER=wpuser \
+  -e DB_PASSWORD=LA_MISMA_PASSWORD_DE_LA_PRUEBA_MARIADB \
+  -e DB_HOST=mariadb-test \
+  wordpress:test && sleep 10 && docker logs wordpress-test
+
+
+
+
+docker run -d --name wordpress-test \
+  --network inception-net \
+  -e DB_NAME=wordpress \
+  -e DB_USER=wpuser \
+  -e DB_PASSWORD=test-wp-123 \
+  -e DB_HOST=mariadb-test \
+  wordpress:test
+
+verificar que la conexión con MariaDB funciona de verdad: los logs y el estado.:
+  sleep 20 && docker logs wordpress-test && docker ps --filter name=wordpress-test
+
+Para borrar un contenedor:
+borrar el contenedor muerto (libera el nombre)
+  docker rm wordpress-test
+borrar la imagen que lleva el archivo sucio horneado
+  docker rmi wordpress:test
+
+Para reconstruir un contenedor:
+reconstruir (el apt-get saldrá CACHED; se rehace desde el COPY)  
+  docker build -t wordpress:test srcs/requirements/wordpress/
+verificar el FINAL del archivo dentro de la imagen nueva
+  docker run --rm --entrypoint cat wordpress:test -An /etc/php/8.2/fpm/pool.d/www.conf | tail -n 15
+
+
+
+Acción: activar always en los dos contenedores:
+mariaDB:
+
+docker update --restart always mariadb-test && docker inspect --format '{{.Name}} → restart: {{.HostConfig.RestartPolicy.Name}}' mariadb-test
+
+WordPress (después de que el primero imprima restart: always):
+docker update --restart always wordpress-test && docker inspect --format '{{.Name}} → restart: {{.HostConfig.RestartPolicy.Name}}' wordpress-test
 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+1. Entorno base
+VM Debian 13 en VirtualBox; SSH desde el host: ssh aitorres@127.0.0.1 -p 2222 (forwarding 2222→22 en la NAT de VirtualBox).
+Docker Engine + Compose plugin instalados desde el repositorio apt oficial de Docker (no los paquetes de Debian), usuario añadido al grupo docker (sin sudo), verificación con hello-world.
+Repo: https://github.com/Jaitowerr/Inception.git. Layout: Makefile en raíz (pendiente), todo lo demás bajo srcs/.
+Reglas del subject que gobiernan cada decisión: imágenes construidas localmente (nada de imágenes oficiales, prohibido latest), red Docker dedicada (no network: host, no links), volúmenes nombrados con datos en /home/aitorres/data, sin bucles infinitos en entrypoints, sin passwords en archivos, NGINX con TLS en 443. El host no lleva ningún paquete de servidor: todo dentro de contenedores.
+Flujo: un branch por issue, PR en GitHub, merge a main. Issue 6 = MariaDB (PR #24), issue 7 = WordPress (mergeado hoy), issue 8 = NGINX (siguiente).
+2. Lo construido y verificado
+Red: docker network create inception-net (bridge definida por usuario → DNS interno por nombre de contenedor). MariaDB y WordPress se encuentran por nombre, sin IPs.
+MariaDB (srcs/requirements/mariadb/): Dockerfile (base debian:bookworm, wipe de /var/lib/mysql tras el apt porque Debian pre-inicializa y estropea el check de volumen vacío), conf/60-override.cnf (bind-address 0.0.0.0, skip-name-resolve, comentarios con # — en MariaDB sí valen), tools/init-mariadb.sh (inicializa solo si no existe /var/lib/mysql/mysql; crea BD wordpress, usuario wpuser, grants; luego mysqld en primer plano). Arranque de prueba: docker run -d --name mariadb-test con MYSQL_ROOT_PASSWORD=test-root-123, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=test-wp-123. Verificado: init solo la primera vez, stop/start no re-inicializa, SELECTs OK como root y wpuser.
+WordPress (srcs/requirements/wordpress/): Dockerfile (base bookworm, php-fpm + extensiones meta de PHP 8.2, curl, ca-certificates), conf/www.conf (pool [www], listen = 0.0.0.0:9000 por TCP, no socket — clave para que NGINX le llegue desde otro contenedor; pm = dynamic con sus 4 directivas; comentarios solo con ;), tools/init-wordpress.sh (mkdir -p /var/www → si no existe wp-settings.php, descarga tarball y extrae → genera wp-config.php desde las 4 variables DB_* → chown www-data → espera a MariaDB con loop finito de 30 intentos → exec php-fpm8.2 -F). Arranque de prueba en --network inception-net con DB_NAME=wordpress, DB_USER=wpuser, DB_PASSWORD=test-wp-123, DB_HOST=mariadb-test. Verificado: MariaDB is reachable., contenedor Up, y puerto 9000 alcanzable desde otro contenedor (PUERTO-9000-OK).
+Reinicio (obligatorio del subject): docker update --restart always mariadb-test wordpress-test — verificado con reboot real de la VM: los dos Up solos al arrancar.
+3. Los problemas que ya sufrimos (para reconocerlos al reconstruir)
+tar: /var/www: Cannot open — ningún paquete crea /var/www; el script debe hacer mkdir -p antes de extraer. Si lo ves, falta ese mkdir.
+syntax error, unexpected END_OF_LINE + Unable to include ... www.conf at line N — líneas de comentario con # en un .conf de PHP. Desde PHP 7.0 el # NO comenta en los INI de PHP (php.ini, pool.d/*.conf): solo vale ;. En MariaDB pasa lo contrario (# vale). Regla: ; en PHP, # en MariaDB. Debug: docker run --rm --entrypoint cat <imagen> -An <ruta> ($=LF, ^M$=CRLF de Windows, BOM visible; el "in Unknown on line 2" es cosmético, el fiable es el at line N).
+Access denied for user 'wpuser' (30 Waiting, exit 1) — contraseña enviada ≠ contraseña guardada. WordPress solo envía credenciales. La real se recupera con docker inspect mariadb-test --format '{{range .Config.Env}}{{println .}}{{end}}' | grep MYSQL. El loop no distingue "BD caída" de "password mala"; el lado de MariaDB lo aclara en sus logs.
+Exited (255) sin explicación tras apagar el PC — muerte externa (VM apagada con los contenedores dentro). Firma: logs sin mensaje de shutdown (un mysqld limpio siempre se despide; silencio = muerte violenta). Arreglo: restart: always. Y parado ≠ borrado: docker start revivi con datos; los checks -d/-f de los init-scripts evitan re-inicializar.
+docker rm no es idempotente — segunda llamada → No such container: significa que la primera funcionó. -f fuerza el borrado de un contenedor en ejecución.
+WordPress se re-descarga en cada contenedor nuevo — sin volumen, el tarball vive en la capa del contenedor y muere con el docker rm (el reboot no cuenta: el mismo contenedor revivió y saltó la descarga). Es el argumento de los volúmenes nombrados, pendiente para Compose.
+Build fallido no deja imagen — solo capas cacheadas. Y la imagen es una foto de srcs/ en el momento del build: cualquier fix exige editar → push → git pull en la VM → rebuild. El build cachea por capas: cambiar un archivo invalida desde su COPY hacia abajo; el apt-get sale CACHED.
+4. Reconstrucción desde cero en otra máquina
+VM Debian 13 en VirtualBox (o PC de 42) + SSH/forwarding si aplica.
+Docker Engine + Compose desde el repo oficial; grupo docker; hello-world.
+git clone https://github.com/Jaitowerr/Inception.git (repo privado: token/acceso como dokumentamos).
+docker network create inception-net.
+docker build -t mariadb:test srcs/requirements/mariadb/ y arrancar mariadb-test con las 4 variables MYSQL_*.
+docker build -t wordpress:test srcs/requirements/wordpress/ y arrancar wordpress-test en la red con las 4 DB_*.
+Verificar: docker logs wordpress-test (reachable + Up) y el test del 9000 con /dev/tcp.
+docker update --restart always en ambos + prueba de sudo reboot.
+Siguiente issue: NGINX con TLS → luego Compose (volúmenes, secrets, restart: always), Makefile, dominio, docs.
 
 
 

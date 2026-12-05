@@ -1,4 +1,15 @@
+; ============================================================
+; Override de MariaDB: se carga DESPUÉS de 50-server.cnf de Debian
+; ============================================================
+
+; Sección del demonio del servidor (mysqld)
 [mysqld]
+
+; Escucha en TODAS las interfaces del contenedor en vez de solo 127.0.0.1
 bind-address = 0.0.0.0
+
+; Puerto estándar de MySQL/MariaDB; lo declaramos explícito para dejarlo claro
 port = 3306
+
+
 skip-name-resolve

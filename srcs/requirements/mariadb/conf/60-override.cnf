@@ -1,4 +1,21 @@
+; ============================================================
+; Override de MariaDB: se carga DESPUÉS de 50-server.cnf de Debian
+; (lee todos los .cnf de mariadb.conf.d en orden alfabético; el último gana)
+; ============================================================
+
+; Sección del demonio del servidor (mysqld); las opciones de abajo le aplican
 [mysqld]
+
+; Escucha en TODAS las interfaces del contenedor en vez de solo 127.0.0.1
+; (el default de Debian lo dejaría inalcanzable para el contenedor de WordPress)
 bind-address = 0.0.0.0
+
+; Puerto estándar de MySQL/MariaDB; lo declaramos explícito para dejarlo claro
 port = 3306
-skip-name-resolve
+
+
+
+; [mysqld]
+; bind-address = 0.0.0.0
+; port = 3306
+; skip-name-resolve

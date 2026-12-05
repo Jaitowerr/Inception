@@ -643,13 +643,19 @@ Como analogía: la imagen es el plano y los materiales preparados; el contenedor
 
 
 
+docker build -t wordpress:test srcs/requirements/wordpress/
+
+docker network create inception-net && docker network ls
 
 
 
-
-
-
-
+docker run -d --name wordpress-test \
+  --network inception-net \
+  -e DB_NAME=wordpress \
+  -e DB_USER=wpuser \
+  -e DB_PASSWORD=LA_MISMA_PASSWORD_DE_LA_PRUEBA_MARIADB \
+  -e DB_HOST=mariadb-test \
+  wordpress:test && sleep 10 && docker logs wordpress-test
 
 
 

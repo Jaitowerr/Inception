@@ -19,6 +19,7 @@ WP_PATH="/var/www/wordpress"
 # Descargar WordPress si no existe, wp-settings.php es el corazón.
 if [ ! -f "${WP_PATH}/wp-settings.php" ]; then
     echo "First run: downloading WordPress..."
+    mkdir -p /var/www
     # -f falla si el servidor responde error; -sS silencioso pero muestra errores
     curl -fsSL https://downloads.wordpress.org/release/wordpress-7.1.5.tar.gz -o /tmp/wordpress.tar.gz
     # Descomprime en /var/www → crea /var/www/wordpress

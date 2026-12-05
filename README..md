@@ -473,15 +473,6 @@ Porque mariadb peude leer varios archivos a la vez y el 60 cuando vaya a leer va
 
 
 
-Dentro de Vm tiene mi git el Inception, 
-  https://github.com/Jaitowerr/Inception.git
-git pull actualiza, user:
-  Jaitowerr
-Contraseña, el token clasic que hemso generado:
-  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
-y se actualiza 
-
-
 
 
 
@@ -639,6 +630,14 @@ Como analogía: la imagen es el plano y los materiales preparados; el contenedor
 
 
 
+docker run -d --name mariadb-test \
+  -e MYSQL_ROOT_PASSWORD=test-root-123 \
+  -e MYSQL_DATABASE=wordpress \
+  -e MYSQL_USER=wpuser \
+  -e MYSQL_PASSWORD=test-wp-123 \
+  mariadb:test
+docker logs mariadb-test
+
 
 
 
@@ -660,6 +659,16 @@ docker run -d --name wordpress-test \
 
 
 
+docker run -d --name wordpress-test \
+  --network inception-net \
+  -e DB_NAME=wordpress \
+  -e DB_USER=wpuser \
+  -e DB_PASSWORD=test-wp-123 \
+  -e DB_HOST=mariadb-test \
+  wordpress:test
+
+verificar que la conexión con MariaDB funciona de verdad: los logs y el estado.:
+  sleep 20 && docker logs wordpress-test && docker ps --filter name=wordpress-test
 
 
 

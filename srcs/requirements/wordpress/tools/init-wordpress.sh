@@ -74,4 +74,3 @@ echo "MariaDB is reachable."
 # exec REEMPLAZA este script por php-fpm (no queda bash por detrás);
 # -F = primer plano: el contenedor vive mientras php-fpm viva y recibe docker stop
 exec php-fpm8.2 -F
- 

@@ -631,10 +631,10 @@ Como analogía: la imagen es el plano y los materiales preparados; el contenedor
 
 
 docker run -d --name mariadb-test \
-  -e MYSQL_ROOT_PASSWORD=test-root-123 \
+  -e MYSQL_ROOT_PASSWORD= \
   -e MYSQL_DATABASE=wordpress \
   -e MYSQL_USER=wpuser \
-  -e MYSQL_PASSWORD=test-wp-123 \
+  -e MYSQL_PASSWORD= \
   mariadb:test
 docker logs mariadb-test
 
@@ -663,7 +663,7 @@ docker run -d --name wordpress-test \
   --network inception-net \
   -e DB_NAME=wordpress \
   -e DB_USER=wpuser \
-  -e DB_PASSWORD=test-wp-123 \
+  -e DB_PASSWORD= \
   -e DB_HOST=mariadb-test \
   wordpress:test
 
@@ -704,8 +704,8 @@ Reglas del subject que gobiernan cada decisión: imágenes construidas localment
 Flujo: un branch por issue, PR en GitHub, merge a main. Issue 6 = MariaDB (PR #24), issue 7 = WordPress (mergeado hoy), issue 8 = NGINX (siguiente).
 2. Lo construido y verificado
 Red: docker network create inception-net (bridge definida por usuario → DNS interno por nombre de contenedor). MariaDB y WordPress se encuentran por nombre, sin IPs.
-MariaDB (srcs/requirements/mariadb/): Dockerfile (base debian:bookworm, wipe de /var/lib/mysql tras el apt porque Debian pre-inicializa y estropea el check de volumen vacío), conf/60-override.cnf (bind-address 0.0.0.0, skip-name-resolve, comentarios con # — en MariaDB sí valen), tools/init-mariadb.sh (inicializa solo si no existe /var/lib/mysql/mysql; crea BD wordpress, usuario wpuser, grants; luego mysqld en primer plano). Arranque de prueba: docker run -d --name mariadb-test con MYSQL_ROOT_PASSWORD=test-root-123, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=test-wp-123. Verificado: init solo la primera vez, stop/start no re-inicializa, SELECTs OK como root y wpuser.
-WordPress (srcs/requirements/wordpress/): Dockerfile (base bookworm, php-fpm + extensiones meta de PHP 8.2, curl, ca-certificates), conf/www.conf (pool [www], listen = 0.0.0.0:9000 por TCP, no socket — clave para que NGINX le llegue desde otro contenedor; pm = dynamic con sus 4 directivas; comentarios solo con ;), tools/init-wordpress.sh (mkdir -p /var/www → si no existe wp-settings.php, descarga tarball y extrae → genera wp-config.php desde las 4 variables DB_* → chown www-data → espera a MariaDB con loop finito de 30 intentos → exec php-fpm8.2 -F). Arranque de prueba en --network inception-net con DB_NAME=wordpress, DB_USER=wpuser, DB_PASSWORD=test-wp-123, DB_HOST=mariadb-test. Verificado: MariaDB is reachable., contenedor Up, y puerto 9000 alcanzable desde otro contenedor (PUERTO-9000-OK).
+MariaDB (srcs/requirements/mariadb/): Dockerfile (base debian:bookworm, wipe de /var/lib/mysql tras el apt porque Debian pre-inicializa y estropea el check de volumen vacío), conf/60-override.cnf (bind-address 0.0.0.0, skip-name-resolve, comentarios con # — en MariaDB sí valen), tools/init-mariadb.sh (inicializa solo si no existe /var/lib/mysql/mysql; crea BD wordpress, usuario wpuser, grants; luego mysqld en primer plano). Arranque de prueba: docker run -d --name mariadb-test con MYSQL_ROOT_PASSWORD=, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=. Verificado: init solo la primera vez, stop/start no re-inicializa, SELECTs OK como root y wpuser.
+WordPress (srcs/requirements/wordpress/): Dockerfile (base bookworm, php-fpm + extensiones meta de PHP 8.2, curl, ca-certificates), conf/www.conf (pool [www], listen = 0.0.0.0:9000 por TCP, no socket — clave para que NGINX le llegue desde otro contenedor; pm = dynamic con sus 4 directivas; comentarios solo con ;), tools/init-wordpress.sh (mkdir -p /var/www → si no existe wp-settings.php, descarga tarball y extrae → genera wp-config.php desde las 4 variables DB_* → chown www-data → espera a MariaDB con loop finito de 30 intentos → exec php-fpm8.2 -F). Arranque de prueba en --network inception-net con DB_NAME=wordpress, DB_USER=wpuser, DB_PASSWORD=, DB_HOST=mariadb-test. Verificado: MariaDB is reachable., contenedor Up, y puerto 9000 alcanzable desde otro contenedor (PUERTO-9000-OK).
 Reinicio (obligatorio del subject): docker update --restart always mariadb-test wordpress-test — verificado con reboot real de la VM: los dos Up solos al arrancar.
 3. Los problemas que ya sufrimos (para reconocerlos al reconstruir)
 tar: /var/www: Cannot open — ningún paquete crea /var/www; el script debe hacer mkdir -p antes de extraer. Si lo ves, falta ese mkdir.

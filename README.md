@@ -734,7 +734,15 @@ Siguiente issue: NGINX con TLS → luego Compose (volúmenes, secrets, restart: 
 
 
 
+### NGINX
 
+NGINX es el único punto de entrada a la infraestructura. El servicio se construye desde un Dockerfile propio basado en Debian y escucha por HTTPS en el puerto 443, utilizando un certificado TLS autofirmado para `aitorres.42.fr`.
+
+NGINX comparte los archivos de WordPress mediante un volumen montado en modo de solo lectura. Sirve directamente los archivos estáticos y reenvía las peticiones PHP a PHP-FPM en el servicio `wordpress` a través de la red Docker dedicada.
+
+La configuración se encuentra en `srcs/requirements/nginx/conf/inception.conf`. La imagen genera el certificado durante la construcción y elimina el sitio predeterminado de Debian para utilizar únicamente la configuración del proyecto.
+
+La integración se verificó desde la red Docker con una petición HTTPS a NGINX. WordPress respondió con una redirección HTTP 302 a `/wp-admin/install.php`, como corresponde antes de completar la instalación del sitio.
 
 
 

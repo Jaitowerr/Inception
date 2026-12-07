@@ -34,6 +34,7 @@ if [ ! -f "${WP_PATH}/wp-config.php" ]; then
     # Frases secretas (salts) oficiales que genera el API de WordPress
     SALTS=$(curl -fsSL https://api.wordpress.org/secret-key/1.1/salt/)
     # Heredoc: escribe el bloque completo; ${VAR} se expande con el valor real
+    # Las dos últimas líneas de PHP definen ABSPATH y cargan wp-settings.php (sin ellas WordPress da error 500: wp() no existe)
     cat > "${WP_PATH}/wp-config.php" <<EOF
 <?php
 define('DB_NAME', '${DB_NAME}');
@@ -44,6 +45,8 @@ define('DB_CHARSET', 'utf8mb4');
 define('DB_COLLATE', '');
 ${SALTS}
 \$table_prefix = 'wp_';
+if ( ! defined( 'ABSPATH' ) ) { define( 'ABSPATH', __DIR__ . '/' ); }
+require_once ABSPATH . 'wp-settings.php';
 EOF
 fi
 

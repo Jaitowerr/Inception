@@ -1,7 +1,11 @@
 # Agrupa los contenedores que forman la infraestructura.
 services:
-
-
+  # Define el servicio de base de datos.
+  mariadb:
+    # Construye la imagen usando el Dockerfile de esta carpeta.
+    build: ./requirements/mariadb
+    # Da nombre y etiqueta a la imagen construida.
+    image: mariadb:test
 
 
 

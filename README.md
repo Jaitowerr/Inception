@@ -787,6 +787,64 @@ Verificación: `https://aitorres.42.fr/` responde con una redirección 302 a
 
 
 
+### WordPress: instalación y usuarios
+
+WordPress se instaló desde el instalador web, accediendo mediante HTTPS a
+`https://aitorres.42.fr`. Se configuró el idioma español y se estableció
+`Inception` como título del sitio. Como es un entorno local de pruebas, se
+activó la opción para pedir a los motores de búsqueda que no indexen el sitio.
+
+Se crearon dos cuentas de WordPress:
+
+- **Administrador:** `nimda_wp`.
+- **Usuario normal:** `aitorres_wd`, con el perfil **Suscriptor**.
+
+Las contraseñas se guardan localmente y no se incluyen en este repositorio.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

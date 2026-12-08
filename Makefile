@@ -22,14 +22,17 @@ up:
 
 # Construye las imágenes sin arrancar los contenedores.
 build:
+	$(INTRO)
 	$(COMPOSE) build
 
 # Para y elimina contenedores y red, conservando los volúmenes con los datos.
 down:
+	$(INTRO)
 	$(COMPOSE) down
 
 # Reinicia el proyecto: baja todo y lo vuelve a levantar reconstruyendo.
 re: down
+	$(INTRO)
 	$(COMPOSE) up -d --build
 
 # Muestra el estado de los contenedores del proyecto.
@@ -39,6 +42,7 @@ ps:
 
 # Muestra los logs de todos los servicios en tiempo real.
 logs:
+	$(INTRO)
 	$(COMPOSE) logs -f
 
 # Elimina contenedores, red y volúmenes: borra los datos de MariaDB y WordPress.

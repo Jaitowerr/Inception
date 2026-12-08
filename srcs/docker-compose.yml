@@ -5,7 +5,7 @@ services:
     # Construye la imagen usando el Dockerfile de esta carpeta.
     build: ./requirements/mariadb
     # Da nombre y etiqueta a la imagen construida.
-    image: mariadb:test
+    image: mariadb:1.0
     # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
     # Pasa al contenedor las variables necesarias para inicializar MariaDB.
@@ -32,7 +32,7 @@ services:
     # Construye la imagen usando el Dockerfile de WordPress.
     build: ./requirements/wordpress
     # Da nombre y etiqueta a la imagen construida.
-    image: wordpress:test
+    image: wordpress:1.0
     # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
     # Arranca MariaDB antes que WordPress.
@@ -63,7 +63,7 @@ services:
     # Construye la imagen usando el Dockerfile de NGINX.
     build: ./requirements/nginx
     # Da nombre y etiqueta a la imagen construida.
-    image: nginx:test
+    image: nginx:1.0
     # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
     # Arranca WordPress antes que NGINX.

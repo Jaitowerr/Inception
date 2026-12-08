@@ -621,7 +621,7 @@ docker rm $nombre/NAME:
 docker rm hello-world
 
 Conceptos Docker para el README
-Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:test es la imagen de prueba con Debian y MariaDB.
+Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:1.0 es la imagen de prueba con Debian y MariaDB.
 Contenedor: instancia creada a partir de una imagen; es donde el programa se ejecuta. mariadb-test es el contenedor que está ejecutando el servidor MariaDB. Una imagen puede servir para crear varios contenedores.
 Volumen local: almacenamiento que Docker mantiene separado del contenedor. Sirve para conservar datos aunque se elimine y se vuelva a crear el contenedor. Por ahora docker system df indica que no tenemos volúmenes; los añadiremos con Compose.
 Caché de build: capas que Docker conserva de construcciones anteriores. Si una parte no ha cambiado, Docker puede reutilizarla y construir más rápido. No es el almacenamiento persistente de la base de datos: para eso usaremos un volumen.
@@ -635,14 +635,14 @@ docker run -d --name mariadb-test \
   -e MYSQL_DATABASE=wordpress \
   -e MYSQL_USER=wpuser \
   -e MYSQL_PASSWORD= \
-  mariadb:test
+  mariadb:1.0
 docker logs mariadb-test
 
 
 
 
 
-docker build -t wordpress:test srcs/requirements/wordpress/
+docker build -t wordpress:1.0 srcs/requirements/wordpress/
 
 docker network create inception-net && docker network ls
 
@@ -654,7 +654,7 @@ docker run -d --name wordpress-test \
   -e DB_USER=wpuser \
   -e DB_PASSWORD=LA_MISMA_PASSWORD_DE_LA_PRUEBA_MARIADB \
   -e DB_HOST=mariadb-test \
-  wordpress:test && sleep 10 && docker logs wordpress-test
+  wordpress:1.0 && sleep 10 && docker logs wordpress-test
 
 
 
@@ -665,7 +665,7 @@ docker run -d --name wordpress-test \
   -e DB_USER=wpuser \
   -e DB_PASSWORD= \
   -e DB_HOST=mariadb-test \
-  wordpress:test
+  wordpress:1.0
 
 verificar que la conexión con MariaDB funciona de verdad: los logs y el estado.:
   sleep 20 && docker logs wordpress-test && docker ps --filter name=wordpress-test
@@ -674,13 +674,13 @@ Para borrar un contenedor:
 borrar el contenedor muerto (libera el nombre)
   docker rm wordpress-test
 borrar la imagen que lleva el archivo sucio horneado
-  docker rmi wordpress:test
+  docker rmi wordpress:1.0
 
 Para reconstruir un contenedor:
 reconstruir (el apt-get saldrá CACHED; se rehace desde el COPY)  
-  docker build -t wordpress:test srcs/requirements/wordpress/
+  docker build -t wordpress:1.0 srcs/requirements/wordpress/
 verificar el FINAL del archivo dentro de la imagen nueva
-  docker run --rm --entrypoint cat wordpress:test -An /etc/php/8.2/fpm/pool.d/www.conf | tail -n 15
+  docker run --rm --entrypoint cat wordpress:1.0 -An /etc/php/8.2/fpm/pool.d/www.conf | tail -n 15
 
 
 
@@ -720,8 +720,8 @@ VM Debian 13 en VirtualBox (o PC de 42) + SSH/forwarding si aplica.
 Docker Engine + Compose desde el repo oficial; grupo docker; hello-world.
 git clone https://github.com/Jaitowerr/Inception.git (repo privado: token/acceso como dokumentamos).
 docker network create inception-net.
-docker build -t mariadb:test srcs/requirements/mariadb/ y arrancar mariadb-test con las 4 variables MYSQL_*.
-docker build -t wordpress:test srcs/requirements/wordpress/ y arrancar wordpress-test en la red con las 4 DB_*.
+docker build -t mariadb:1.0 srcs/requirements/mariadb/ y arrancar mariadb-test con las 4 variables MYSQL_*.
+docker build -t wordpress:1.0 srcs/requirements/wordpress/ y arrancar wordpress-test en la red con las 4 DB_*.
 Verificar: docker logs wordpress-test (reachable + Up) y el test del 9000 con /dev/tcp.
 docker update --restart always en ambos + prueba de sudo reboot.
 Siguiente issue: NGINX con TLS → luego Compose (volúmenes, secrets, restart: always), Makefile, dominio, docs.

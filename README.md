@@ -621,7 +621,7 @@ docker rm $nombre/NAME:
 docker rm hello-world
 
 Conceptos Docker para el README
-Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:test es la imagen de prueba con Debian y MariaDB.
+Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:1.0 es la imagen de prueba con Debian y MariaDB.
 Contenedor: instancia creada a partir de una imagen; es donde el programa se ejecuta. mariadb-test es el contenedor que está ejecutando el servidor MariaDB. Una imagen puede servir para crear varios contenedores.
 Volumen local: almacenamiento que Docker mantiene separado del contenedor. Sirve para conservar datos aunque se elimine y se vuelva a crear el contenedor. Por ahora docker system df indica que no tenemos volúmenes; los añadiremos con Compose.
 Caché de build: capas que Docker conserva de construcciones anteriores. Si una parte no ha cambiado, Docker puede reutilizarla y construir más rápido. No es el almacenamiento persistente de la base de datos: para eso usaremos un volumen.
@@ -631,18 +631,18 @@ Como analogía: la imagen es el plano y los materiales preparados; el contenedor
 
 
 docker run -d --name mariadb-test \
-  -e MYSQL_ROOT_PASSWORD=test-root-123 \
+  -e MYSQL_ROOT_PASSWORD= \
   -e MYSQL_DATABASE=wordpress \
   -e MYSQL_USER=wpuser \
-  -e MYSQL_PASSWORD=test-wp-123 \
-  mariadb:test
+  -e MYSQL_PASSWORD= \
+  mariadb:1.0
 docker logs mariadb-test
 
 
 
 
 
-docker build -t wordpress:test srcs/requirements/wordpress/
+docker build -t wordpress:1.0 srcs/requirements/wordpress/
 
 docker network create inception-net && docker network ls
 
@@ -654,7 +654,7 @@ docker run -d --name wordpress-test \
   -e DB_USER=wpuser \
   -e DB_PASSWORD=LA_MISMA_PASSWORD_DE_LA_PRUEBA_MARIADB \
   -e DB_HOST=mariadb-test \
-  wordpress:test && sleep 10 && docker logs wordpress-test
+  wordpress:1.0 && sleep 10 && docker logs wordpress-test
 
 
 
@@ -663,9 +663,9 @@ docker run -d --name wordpress-test \
   --network inception-net \
   -e DB_NAME=wordpress \
   -e DB_USER=wpuser \
-  -e DB_PASSWORD=test-wp-123 \
+  -e DB_PASSWORD= \
   -e DB_HOST=mariadb-test \
-  wordpress:test
+  wordpress:1.0
 
 verificar que la conexión con MariaDB funciona de verdad: los logs y el estado.:
   sleep 20 && docker logs wordpress-test && docker ps --filter name=wordpress-test
@@ -674,13 +674,13 @@ Para borrar un contenedor:
 borrar el contenedor muerto (libera el nombre)
   docker rm wordpress-test
 borrar la imagen que lleva el archivo sucio horneado
-  docker rmi wordpress:test
+  docker rmi wordpress:1.0
 
 Para reconstruir un contenedor:
 reconstruir (el apt-get saldrá CACHED; se rehace desde el COPY)  
-  docker build -t wordpress:test srcs/requirements/wordpress/
+  docker build -t wordpress:1.0 srcs/requirements/wordpress/
 verificar el FINAL del archivo dentro de la imagen nueva
-  docker run --rm --entrypoint cat wordpress:test -An /etc/php/8.2/fpm/pool.d/www.conf | tail -n 15
+  docker run --rm --entrypoint cat wordpress:1.0 -An /etc/php/8.2/fpm/pool.d/www.conf | tail -n 15
 
 
 
@@ -704,8 +704,8 @@ Reglas del subject que gobiernan cada decisión: imágenes construidas localment
 Flujo: un branch por issue, PR en GitHub, merge a main. Issue 6 = MariaDB (PR #24), issue 7 = WordPress (mergeado hoy), issue 8 = NGINX (siguiente).
 2. Lo construido y verificado
 Red: docker network create inception-net (bridge definida por usuario → DNS interno por nombre de contenedor). MariaDB y WordPress se encuentran por nombre, sin IPs.
-MariaDB (srcs/requirements/mariadb/): Dockerfile (base debian:bookworm, wipe de /var/lib/mysql tras el apt porque Debian pre-inicializa y estropea el check de volumen vacío), conf/60-override.cnf (bind-address 0.0.0.0, skip-name-resolve, comentarios con # — en MariaDB sí valen), tools/init-mariadb.sh (inicializa solo si no existe /var/lib/mysql/mysql; crea BD wordpress, usuario wpuser, grants; luego mysqld en primer plano). Arranque de prueba: docker run -d --name mariadb-test con MYSQL_ROOT_PASSWORD=test-root-123, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=test-wp-123. Verificado: init solo la primera vez, stop/start no re-inicializa, SELECTs OK como root y wpuser.
-WordPress (srcs/requirements/wordpress/): Dockerfile (base bookworm, php-fpm + extensiones meta de PHP 8.2, curl, ca-certificates), conf/www.conf (pool [www], listen = 0.0.0.0:9000 por TCP, no socket — clave para que NGINX le llegue desde otro contenedor; pm = dynamic con sus 4 directivas; comentarios solo con ;), tools/init-wordpress.sh (mkdir -p /var/www → si no existe wp-settings.php, descarga tarball y extrae → genera wp-config.php desde las 4 variables DB_* → chown www-data → espera a MariaDB con loop finito de 30 intentos → exec php-fpm8.2 -F). Arranque de prueba en --network inception-net con DB_NAME=wordpress, DB_USER=wpuser, DB_PASSWORD=test-wp-123, DB_HOST=mariadb-test. Verificado: MariaDB is reachable., contenedor Up, y puerto 9000 alcanzable desde otro contenedor (PUERTO-9000-OK).
+MariaDB (srcs/requirements/mariadb/): Dockerfile (base debian:bookworm, wipe de /var/lib/mysql tras el apt porque Debian pre-inicializa y estropea el check de volumen vacío), conf/60-override.cnf (bind-address 0.0.0.0, skip-name-resolve, comentarios con # — en MariaDB sí valen), tools/init-mariadb.sh (inicializa solo si no existe /var/lib/mysql/mysql; crea BD wordpress, usuario wpuser, grants; luego mysqld en primer plano). Arranque de prueba: docker run -d --name mariadb-test con MYSQL_ROOT_PASSWORD=, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=. Verificado: init solo la primera vez, stop/start no re-inicializa, SELECTs OK como root y wpuser.
+WordPress (srcs/requirements/wordpress/): Dockerfile (base bookworm, php-fpm + extensiones meta de PHP 8.2, curl, ca-certificates), conf/www.conf (pool [www], listen = 0.0.0.0:9000 por TCP, no socket — clave para que NGINX le llegue desde otro contenedor; pm = dynamic con sus 4 directivas; comentarios solo con ;), tools/init-wordpress.sh (mkdir -p /var/www → si no existe wp-settings.php, descarga tarball y extrae → genera wp-config.php desde las 4 variables DB_* → chown www-data → espera a MariaDB con loop finito de 30 intentos → exec php-fpm8.2 -F). Arranque de prueba en --network inception-net con DB_NAME=wordpress, DB_USER=wpuser, DB_PASSWORD=, DB_HOST=mariadb-test. Verificado: MariaDB is reachable., contenedor Up, y puerto 9000 alcanzable desde otro contenedor (PUERTO-9000-OK).
 Reinicio (obligatorio del subject): docker update --restart always mariadb-test wordpress-test — verificado con reboot real de la VM: los dos Up solos al arrancar.
 3. Los problemas que ya sufrimos (para reconocerlos al reconstruir)
 tar: /var/www: Cannot open — ningún paquete crea /var/www; el script debe hacer mkdir -p antes de extraer. Si lo ves, falta ese mkdir.
@@ -720,8 +720,8 @@ VM Debian 13 en VirtualBox (o PC de 42) + SSH/forwarding si aplica.
 Docker Engine + Compose desde el repo oficial; grupo docker; hello-world.
 git clone https://github.com/Jaitowerr/Inception.git (repo privado: token/acceso como dokumentamos).
 docker network create inception-net.
-docker build -t mariadb:test srcs/requirements/mariadb/ y arrancar mariadb-test con las 4 variables MYSQL_*.
-docker build -t wordpress:test srcs/requirements/wordpress/ y arrancar wordpress-test en la red con las 4 DB_*.
+docker build -t mariadb:1.0 srcs/requirements/mariadb/ y arrancar mariadb-test con las 4 variables MYSQL_*.
+docker build -t wordpress:1.0 srcs/requirements/wordpress/ y arrancar wordpress-test en la red con las 4 DB_*.
 Verificar: docker logs wordpress-test (reachable + Up) y el test del 9000 con /dev/tcp.
 docker update --restart always en ambos + prueba de sudo reboot.
 Siguiente issue: NGINX con TLS → luego Compose (volúmenes, secrets, restart: always), Makefile, dominio, docs.
@@ -748,11 +748,41 @@ La integración se verificó desde la red Docker con una petición HTTPS a NGINX
 
 
 
+Cómo encaja todo
+Cada carpeta de srcs/requirements/ tiene su Dockerfile, y ese Dockerfile copia dentro de la imagen su conf/ y su tools/ con COPY.
+docker-compose.yml ya no ejecuta nada a mano. Para cada servicio hace build: ./requirements/x, que lanza ese Dockerfile.
+Además de construir, Compose crea la red y los volúmenes, inyecta las variables, aplica restart: always y arranca en orden.
+El Dockerfile construye la imagen. Compose es el que la pone en marcha con todo lo de alrededor.
+
+Quién llama al .env
+Nadie lo llama explícitamente: Compose lo lee solo. Busca un archivo llamado .env en el directorio del proyecto, que es la carpeta del docker-compose.yml, o sea srcs/. Por eso funciona sin ninguna línea que lo mencione. El recorrido es este:
+
+Compose carga srcs/.env y obtiene MYSQL_*.
+Sustituye cada ${MYSQL_PASSWORD} del .yml por su valor.
+El bloque environment: los pasa al contenedor como variables de entorno.
+init-mariadb.sh e init-wordpress.sh las leen como variables normales ($MYSQL_PASSWORD, $DB_PASSWORD).
+Los Dockerfiles nunca ven el .env, y por eso no hay contraseñas dentro de las imágenes.
 
 
 
+### Docker Compose
 
+`srcs/docker-compose.yml` orquesta los tres servicios (`mariadb`, `wordpress` y
+`nginx`). Cada uno se construye con `build:` desde su carpeta en
+`srcs/requirements/`, cuyo Dockerfile copia su configuración y su script de arranque.
 
+- **Red:** los tres servicios comparten la red dedicada `inception_net`; se
+  encuentran por nombre de servicio (por ejemplo, WordPress usa `mariadb` como host).
+- **Volúmenes:** `mariadb_data` guarda la base de datos y `wordpress_data` los
+  archivos del sitio. NGINX monta este último en solo lectura.
+- **Reinicio:** los tres usan `restart: always`.
+- **Orden de arranque:** MariaDB, luego WordPress y por último NGINX (`depends_on`).
+- **Puertos:** solo NGINX publica el 443; MariaDB y PHP-FPM quedan dentro de la red.
+- **Configuración sensible:** las credenciales se leen de `srcs/.env`, un archivo
+  local excluido de Git que Compose carga automáticamente.
+
+Verificación: `https://aitorres.42.fr/` responde con una redirección 302 a
+`/wp-admin/install.php`, y esa página carga con un 200.
 
 
 

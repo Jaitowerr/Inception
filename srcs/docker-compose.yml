@@ -1,0 +1,114 @@
+# Agrupa los contenedores que forman la infraestructura.
+services:
+  # Define el servicio de base de datos.
+  mariadb:
+    # Construye la imagen usando el Dockerfile de esta carpeta.
+    build: ./requirements/mariadb
+    # Da nombre y etiqueta a la imagen construida.
+    image: mariadb:1.0
+    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
+    restart: always
+    # Pasa al contenedor las variables necesarias para inicializar MariaDB.
+    environment:
+      # Contraseña de la cuenta root.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD}
+      # Nombre de la base de datos de WordPress.
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE}
+      # Usuario de la base de datos de WordPress.
+      MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER}
+      # Contraseña del usuario de WordPress.
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD}
+  # Conecta los datos de MariaDB al volumen persistente del proyecto.
+    volumes:
+      # Monta el volumen de la base de datos en su directorio de datos.
+      - mariadb_data:/var/lib/mysql
+    # Conecta MariaDB a la red del proyecto.
+    networks:
+      # Red compartida con WordPress y NGINX.
+      - inception_net
+
+  # Define el servicio de WordPress con PHP-FPM.
+  wordpress:
+    # Construye la imagen usando el Dockerfile de WordPress.
+    build: ./requirements/wordpress
+    # Da nombre y etiqueta a la imagen construida.
+    image: wordpress:1.0
+    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
+    restart: always
+    # Arranca MariaDB antes que WordPress.
+    depends_on:
+      # Nombre del servicio del que depende.
+      - mariadb
+    # Pasa a WordPress los datos de conexión que lee init-wordpress.sh.
+    environment:
+      # Nombre de la base de datos, el mismo que creó MariaDB.
+      DB_NAME: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE}
+      # Usuario de la base de datos, el mismo que creó MariaDB.
+      DB_USER: ${MYSQL_USER:?Falta MYSQL_USER}
+      # Contraseña de ese usuario, sin escribirla en este archivo.
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD}
+      # Host de MariaDB: el nombre del servicio, que resuelve la red Docker.
+      DB_HOST: mariadb
+    # Conecta los archivos de WordPress a un volumen persistente.
+    volumes:
+      # Monta el volumen en la ruta donde WordPress guarda sus archivos.
+      - wordpress_data:/var/www/wordpress
+    # Conecta WordPress a la red del proyecto.
+    networks:
+      # Red compartida con MariaDB y NGINX.
+      - inception_net
+
+# Define el servicio NGINX, único punto de entrada.
+  nginx:
+    # Construye la imagen usando el Dockerfile de NGINX.
+    build: ./requirements/nginx
+    # Da nombre y etiqueta a la imagen construida.
+    image: nginx:1.0
+    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
+    restart: always
+    # Arranca WordPress antes que NGINX.
+    depends_on:
+      # Nombre del servicio del que depende.
+      - wordpress
+    # Publica el puerto HTTPS: el único expuesto al exterior.
+    ports:
+      # Puerto 443 del host hacia el 443 del contenedor.
+      - "443:443"
+    # Da a NGINX acceso a los archivos de WordPress.
+    volumes:
+      # Mismo volumen que WordPress, en solo lectura (:ro) como en las pruebas.
+      - wordpress_data:/var/www/wordpress:ro
+    # Conecta NGINX a la red del proyecto.
+    networks:
+      # Red compartida con WordPress y MariaDB.
+      - inception_net
+
+
+# Declara los volúmenes nombrados que usan los servicios.
+volumes:
+  mariadb_data:
+  wordpress_data:
+
+# Declara la red dedicada del proyecto.
+networks:
+  # Red compartida por los tres servicios.
+  inception_net:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -748,11 +748,41 @@ La integración se verificó desde la red Docker con una petición HTTPS a NGINX
 
 
 
+Cómo encaja todo
+Cada carpeta de srcs/requirements/ tiene su Dockerfile, y ese Dockerfile copia dentro de la imagen su conf/ y su tools/ con COPY.
+docker-compose.yml ya no ejecuta nada a mano. Para cada servicio hace build: ./requirements/x, que lanza ese Dockerfile.
+Además de construir, Compose crea la red y los volúmenes, inyecta las variables, aplica restart: always y arranca en orden.
+El Dockerfile construye la imagen. Compose es el que la pone en marcha con todo lo de alrededor.
+
+Quién llama al .env
+Nadie lo llama explícitamente: Compose lo lee solo. Busca un archivo llamado .env en el directorio del proyecto, que es la carpeta del docker-compose.yml, o sea srcs/. Por eso funciona sin ninguna línea que lo mencione. El recorrido es este:
+
+Compose carga srcs/.env y obtiene MYSQL_*.
+Sustituye cada ${MYSQL_PASSWORD} del .yml por su valor.
+El bloque environment: los pasa al contenedor como variables de entorno.
+init-mariadb.sh e init-wordpress.sh las leen como variables normales ($MYSQL_PASSWORD, $DB_PASSWORD).
+Los Dockerfiles nunca ven el .env, y por eso no hay contraseñas dentro de las imágenes.
 
 
 
+### Docker Compose
 
+`srcs/docker-compose.yml` orquesta los tres servicios (`mariadb`, `wordpress` y
+`nginx`). Cada uno se construye con `build:` desde su carpeta en
+`srcs/requirements/`, cuyo Dockerfile copia su configuración y su script de arranque.
 
+- **Red:** los tres servicios comparten la red dedicada `inception_net`; se
+  encuentran por nombre de servicio (por ejemplo, WordPress usa `mariadb` como host).
+- **Volúmenes:** `mariadb_data` guarda la base de datos y `wordpress_data` los
+  archivos del sitio. NGINX monta este último en solo lectura.
+- **Reinicio:** los tres usan `restart: always`.
+- **Orden de arranque:** MariaDB, luego WordPress y por último NGINX (`depends_on`).
+- **Puertos:** solo NGINX publica el 443; MariaDB y PHP-FPM quedan dentro de la red.
+- **Configuración sensible:** las credenciales se leen de `srcs/.env`, un archivo
+  local excluido de Git que Compose carga automáticamente.
+
+Verificación: `https://aitorres.42.fr/` responde con una redirección 302 a
+`/wp-admin/install.php`, y esa página carga con un 200.
 
 
 

@@ -804,6 +804,63 @@ Las contraseñas se guardan localmente y no se incluyen en este repositorio.
 
 
 
+## Makefile
+
+Todos los comandos se ejecutan desde la raíz del repositorio y envuelven
+`docker compose -f srcs/docker-compose.yml`.
+
+make
+Equivale a make up: construye y arranca el proyecto.
+make up
+Construye las imágenes y levanta los servicios en segundo plano.
+make build
+Construye las imágenes sin arrancar contenedores.
+make down
+Para y elimina contenedores y red; conserva los volúmenes.
+make re
+down + up --build: reinicia reconstruyendo.
+make ps
+Muestra el estado de los contenedores.
+make logs
+Sigue los logs de todos los servicios en tiempo real.
+make reset
+down -v: elimina también los volúmenes y sus datos. Después, make up.
+make help
+Muestra esta lista de targets.
+make reset borra la base de datos y los archivos de WordPress: úsalo solo
+cuando quieras empezar de cero. Para reiniciar conservando los datos, usa
+make re.
+
+
+
+USER_DOC.md — documentación de usuario
+Está pensada para quien va a usar o administrar el sitio, sin necesidad de conocer Docker. Empieza describiendo los tres servicios que componen la infraestructura y el papel de cada uno: NGINX como único punto de entrada que sirve el sitio por HTTPS en el puerto 443, WordPress con PHP-FPM como aplicación web y panel de administración, y MariaDB como base de datos que no es accesible desde fuera del proyecto.
+
+Después explica el ciclo de vida del proyecto desde la raíz del repositorio: make construye las imágenes y arranca todo, make down para y elimina los contenedores conservando los datos, make re reinicia reconstruyendo las imágenes, y el target destructivo elimina también los volúmenes y con ellos toda la información. Ese es el punto donde el usuario debe entender que hay una operación que borra la base de datos y los archivos del sitio, y que no es la misma que simplemente parar.
+
+La sección de acceso recoge las dos direcciones útiles, https://aitorres.42.fr para el sitio y /wp-admin para el panel, y advierte de dos cosas que suelen confundir: que el certificado es autofirmado y el navegador mostrará una advertencia que hay que aceptar, y que el dominio debe resolver a la máquina donde corre el proyecto mediante el archivo hosts.
+
+En credenciales establece la regla del proyecto: las contraseñas no están en el repositorio. Las variables de MariaDB viven en un archivo local srcs/.env ignorado por Git que hay que crear antes de arrancar, y las cuentas de WordPress son nimda_wp como administrador y aitorres_wd como usuario normal con rol Suscriptor, con sus contraseñas guardadas fuera del repositorio. Cierra con las comprobaciones básicas: make ps debe mostrar los tres contenedores en estado Up, make logs permite seguir los registros en tiempo real, y la web debe cargar el sitio ya instalado sin redirigir al instalador.
+
+DEV_DOC.md — documentación de desarrollador
+Está dirigida a quien va a configurar, construir o mantener la infraestructura, y por eso arranca con la arquitectura: la infraestructura corre en una máquina virtual Debian y se gestiona con Docker Compose, con cada servicio construido localmente desde su propio Dockerfile. Detalla el reparto de responsabilidades entre NGINX, que sirve los archivos estáticos de WordPress y reenvía las peticiones PHP a PHP-FPM; WordPress, que ejecuta PHP-FPM en el puerto 9000 y se conecta a MariaDB; y MariaDB, cuyo puerto no se publica en el host. Los tres comparten la red dedicada inception_net y se descubren por nombre de servicio, sin network: host ni links.
+
+La sección de estructura sitúa cada pieza del repositorio: el Makefile en la raíz, srcs/docker-compose.yml con servicios, imágenes, red y volúmenes, y las tres carpetas bajo srcs/requirements/ con sus Dockerfiles, configuraciones y scripts de inicialización.
+
+La configuración local documenta que Compose lee MYSQL_ROOT_PASSWORD, MYSQL_DATABASE, MYSQL_USER y MYSQL_PASSWORD desde srcs/.env, junto al Compose, y fija la norma de no escribir credenciales en Dockerfiles, scripts ni documentación. La sección de construcción y ejecución recorre los targets del Makefile uno a uno, desde make y make build hasta make down, make re y el target que borra volúmenes, con la advertencia explícita de que ese último elimina los datos persistentes de MariaDB y WordPress.
+
+Persistencia y red explica que los volúmenes nombrados mariadb_data y wordpress_data conservan la base de datos y los archivos del sitio cuando se eliminan los contenedores, que el almacenamiento Docker de la VM tiene su data-root en /home/aitorres/data/docker, y que solo NGINX publica un puerto en el host, el 443, mientras MariaDB y PHP-FPM quedan accesibles únicamente desde la red interna. La sección de TLS y dominio cubre el certificado autofirmado generado al construir la imagen de NGINX y la necesidad de que el dominio resuelva a la VM para acceder desde otra máquina. Termina con una verificación en cinco pasos: make, make ps con los tres servicios Up, abrir el sitio, iniciar sesión en /wp-admin y comprobar la persistencia con make down seguido de make.
+
+
+
+
+
+
+
+
+
+
+
 
 
 

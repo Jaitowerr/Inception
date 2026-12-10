@@ -1,4 +1,4 @@
-.PHONY: all up build down re ps logs fclean clean
+.PHONY: all up build down re ps logs reset help
 
 NAME = inception
 COMPOSE = docker compose -f srcs/docker-compose.yml
@@ -45,10 +45,21 @@ logs:
 	$(INTRO)
 	$(COMPOSE) logs -f
 
-# Elimina contenedores, red y volúmenes: borra los datos de MariaDB y WordPress.
-fclean:
+# Borra contenedores, red y volúmenes: elimina los datos de MariaDB y WordPress.
+reset:
+	$(INTRO)
 	$(COMPOSE) down -v
 
-# Deja el entorno limpio y lo reconstruye desde cero.
-clean: fclean up
-
+# Muestra la lista de targets disponibles y qué hace cada uno.
+help:
+	@printf '\033[1;33mInception\033[0m — uso: make [target]\n\n'
+	@printf '  \033[1mall\033[0m     Construye las imágenes y arranca el proyecto (target por defecto).\n'
+	@printf '  \033[1mup\033[0m      Construye las imágenes y levanta los servicios en segundo plano.\n'
+	@printf '  \033[1mbuild\033[0m   Construye las imágenes sin arrancar contenedores.\n'
+	@printf '  \033[1mdown\033[0m    Para y elimina contenedores y red; conserva los volúmenes.\n'
+	@printf '  \033[1mre\033[0m      down + up --build: reinicia reconstruyendo.\n'
+	@printf '  \033[1mps\033[0m      Muestra el estado de los contenedores.\n'
+	@printf '  \033[1mlogs\033[0m    Sigue los logs de todos los servicios.\n'
+	@printf '  \033[1mreset\033[0m   down -v: borra también los volúmenes y sus datos. Luego usa make up.\n'
+	@printf '  \033[1mhelp\033[0m    Muestra esta ayuda.\n'
+	

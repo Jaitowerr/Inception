@@ -13,7 +13,11 @@ Desde la raíz del repositorio:
 - `make`: construye las imágenes y arranca el proyecto.
 - `make down`: para y elimina los contenedores; los datos se conservan.
 - `make re`: reinicia el proyecto reconstruyendo las imágenes.
-- `make fclean`: elimina también los volúmenes. **Borra todos los datos.**
+- `make reset`: elimina también los volúmenes y sus datos. Después, hay que
+  arrancar de nuevo con `make up`.
+- `make help`: muestra la lista de targets disponibles.
+
+**Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.v
 
 ## Acceso
 

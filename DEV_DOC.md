@@ -41,8 +41,11 @@ Desde la raíz del repositorio:
 - `make down`: elimina contenedores y red; conserva los volúmenes.
 - `make re`: elimina contenedores y red, reconstruye las imágenes y vuelve
   a arrancar los servicios.
-- `make fclean`: elimina también los volúmenes y sus datos.
-- `make clean`: ejecuta `fclean` y después vuelve a construir y arrancar.
+- `make reset`: elimina también los volúmenes y sus datos. Después, hay que
+  arrancar de nuevo con `make up`.
+- `make help`: muestra la lista de targets disponibles.
+
+**Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.
 
 **Atención:** `make fclean` y `make clean` borran los datos persistentes de
 MariaDB y WordPress.

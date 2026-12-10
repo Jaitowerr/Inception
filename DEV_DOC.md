@@ -47,8 +47,6 @@ Desde la raíz del repositorio:
 
 **Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.
 
-**Atención:** `make fclean` y `make clean` borran los datos persistentes de
-MariaDB y WordPress.
 
 ## Persistencia y red
 

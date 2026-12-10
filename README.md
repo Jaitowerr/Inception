@@ -72,7 +72,6 @@ una vez implementados y probados.
 
     make down
 
-El target exacto se confirmará cuando se cree el Makefile.
 
 ### Acceso
 

@@ -17,7 +17,7 @@ Desde la raíz del repositorio:
   arrancar de nuevo con `make up`.
 - `make help`: muestra la lista de targets disponibles.
 
-**Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.v
+**Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.
 
 ## Acceso
 

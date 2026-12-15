@@ -53,18 +53,22 @@ reset:
 # Enciende solo el sitio estático; up -d lo crea si no existe y no toca el resto de la pila.
 static_on:
 	docker compose -f srcs/docker-compose.yml up -d static
+	@echo "Sitio estático: http://127.0.0.1:8080"
 
 # Apaga solo el sitio estático; stop lo para sin borrarlo, así el siguiente arranque es instantáneo.
 static_off:
 	docker compose -f srcs/docker-compose.yml stop static
+	@echo "Sitio estático apagado"
 
 # Enciende solo el FTP; se usa cuando vas a mover archivos a mano.
 ftp_on:
 	docker compose -f srcs/docker-compose.yml up -d ftp
+	@echo "FTP: ftp://127.0.0.1 (usuario y contraseña en srcs/.env)
 
 # Apaga solo el FTP; el volumen de WordPress queda intacto porque solo se desmonta del contenedor.
 ftp_off:
 	docker compose -f srcs/docker-compose.yml stop ftp
+	@echo "FTP apagado"
 	
 # Archivo de entorno local con las credenciales; no está versionado.
 ENV_FILE = srcs/.env

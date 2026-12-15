@@ -955,40 +955,253 @@ VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 
 
-# Bonus FTP
+### FTP (bonus)
+
+El bonus añade un servidor FTP en su propio contenedor para poder subir y bajar
+archivos del volumen de WordPress sin entrar en la máquina. Es el quinto
+servicio del proyecto y el único que escribe en `wordpress_data` desde fuera de
+WordPress.
+
+#### Qué hace y por qué
+
+El FTP es la vía cómoda para mover archivos a mano: subir una imagen, dejar un
+`.txt`, bajar una copia de un archivo del sitio. La clave está en que la raíz del
+FTP **es** la raíz de WordPress, así que lo que subes aparece en el sitio y lo
+que hay en el sitio lo puedes bajar. No hay una carpeta aparte que luego haya que
+copiar a mano.
+
+#### Cómo está construido
+
+- `srcs/requirements/ftp/Dockerfile`: imagen `ftp:1.0` sobre Debian Bookworm con
+  `vsftpd` instalado. Crea `/var/run/vsftpd/empty`, el directorio vacío que
+  vsftpd exige para el chroot, y copia la configuración y el script de arranque.
+  No contiene contraseñas.
+- `srcs/requirements/ftp/conf/vsftpd.conf`: configuración del servidor. Sin
+  acceso anónimo, con usuarios locales, escritura activada, usuario enjaulado en
+  su home y modo pasivo en el rango 21000–21010.
+- `srcs/requirements/ftp/conf/entrypoint.sh`: se ejecuta al arrancar. Comprueba
+  las credenciales, crea el usuario si no existe, le pone la contraseña, lo mete
+  en el grupo `www-data`, ajusta permisos del volumen, aplica la dirección pasiva
+  y lanza `vsftpd` como proceso principal.
+- Servicio `ftp` en `srcs/docker-compose.yml`: construye la imagen, publica los
+  puertos, monta `wordpress_data` en lectura y escritura, depende de `wordpress`
+  y usa `restart: always`.
+
+#### Puertos y modo pasivo
+
+El FTP usa dos conexiones: una de control por el puerto 21 y otra de datos. En
+modo pasivo el servidor abre un puerto alto y le dice al cliente a cuál
+conectarse, así que ese rango también tiene que estar publicado:
+
+- `21`: canal de control.
+- `21000-21010`: canal de datos en modo pasivo.
+
+El servidor anuncia una dirección IP en esa respuesta. Si anuncia una que el
+cliente no alcanza, la conexión de control funciona pero la transferencia se
+queda colgada. Por eso `vsftpd.conf` lleva `pasv_address=127.0.0.1` como valor
+por defecto y `entrypoint.sh` lo reescribe al arrancar si existe
+`FTP_PASV_ADDRESS`. Con eso la misma imagen sirve para probar en local y para
+conectarse desde fuera sin reconstruir nada.
+
+#### Credenciales
+
+Las credenciales viven en `srcs/.env`, junto al compose:
+
+- `FTP_USER`: nombre del usuario FTP. Obligatoria.
+- `FTP_PASSWORD`: su contraseña. Obligatoria.
+- `FTP_PASV_ADDRESS`: dirección que el servidor anuncia para el canal de datos.
+  Opcional; si falta, se usa `127.0.0.1`.
+
+Si faltan las dos obligatorias, el contenedor no arranca y el entrypoint lo dice
+con un mensaje claro. Las contraseñas no aparecen en el Dockerfile, ni en el
+compose, ni en la imagen.
+
+#### Dónde llegan los archivos
+
+El contenedor monta el volumen `wordpress_data` en `/var/www/wordpress`, que es
+también el home del usuario FTP y su jaula. Un archivo subido por FTP acaba en la
+raíz del volumen, exactamente donde NGINX busca los archivos del sitio. Por eso
+un `granjero.txt` subido por FTP se puede abrir en el navegador en
+`https://aitorres.42.fr/granjero.txt`: NGINX lo sirve como archivo estático
+gracias a `try_files $uri` en `inception.conf`.
+
+Los archivos que ya estaban en el volumen pertenecen a `www-data:www-data` con
+permisos `775`. Los que sube el FTP quedan como `ftpuser:ftpuser` con permisos
+`644`, porque `local_umask=022`. WordPress los puede leer, pero no reescribirlos.
+
+#### Arranque y comprobación
+
+Desde la raíz del repositorio:
+
+    docker compose -f srcs/docker-compose.yml up -d ftp
+    docker compose -f srcs/docker-compose.yml ps
+
+El contenedor `srcs-ftp-1` debe aparecer en estado `Up` con el 21 y el rango
+21000-21010 publicados. `docker compose logs ftp` sale vacío aunque todo
+funcione: vsftpd registra por syslog y el contenedor no lleva demonio syslog, así
+que la prueba real es conectarse, no mirar los logs.
+
+### PRUEBA
+
+Esta prueba mueve un archivo real desde el escritorio de la máquina anfitriona
+hasta el volumen de WordPress, comprueba que está dentro y lo vuelve a bajar. El
+ciclo listar, subir y borrar ya se verificó desde la propia VM; el tramo desde el
+escritorio del anfitrión es el que se ejecuta aquí.
+
+#### 1. Preparar el archivo
+
+En el escritorio de la máquina anfitriona:
+
+    # Crea el archivo de prueba con el contenido pedido.
+    printf 'granjero busca esposa\n' > ~/Escritorio/granjero.txt
+
+    # Comprueba el contenido antes de enviarlo.
+    cat ~/Escritorio/granjero.txt
+
+Si el escritorio se llama `Desktop`, cambia la ruta por `~/Desktop/granjero.txt`.
+
+#### 2. Abrir el camino de red
+
+El contenedor publica los puertos en la VM, pero desde el anfitrión hay que
+atravesar la NAT de VirtualBox. En la configuración de la VM, en Red, Avanzado,
+Reenvío de puertos, añade reglas TCP del host al invitado:
+
+- host `21` hacia invitado `21`.
+- host `21000` hacia invitado `21000`, y así hasta `21010`.
+
+Si tu versión de VirtualBox acepta rangos en el campo del puerto invitado, basta
+una regla para `21000-21010`. Con estas reglas y conectando a `127.0.0.1`,
+`pasv_address=127.0.0.1` es justo el valor correcto, porque el cliente abre el
+canal de datos contra `127.0.0.1:2100x` del anfitrión y la NAT lo lleva al
+invitado.
+
+Si en lugar de NAT usas adaptador puente y te conectas desde otra máquina, define
+`FTP_PASV_ADDRESS` con la IP de la VM en `srcs/.env` y recrea el contenedor.
+
+#### 3. Subir el archivo por FTP
+
+Desde el anfitrión, en Git Bash o en una terminal Linux:
+
+    # Sube el archivo del escritorio a la raíz del volumen de WordPress.
+    curl --user ftpuser:CONTRASEÑA_FTP -T ~/Escritorio/granjero.txt ftp://127.0.0.1/granjero.txt
+
+    # Lista el volumen por FTP para ver el archivo ya subido.
+    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/
+
+Sustituye `CONTRASEÑA_FTP` por el valor de `FTP_PASSWORD` de `srcs/.env`. Si
+prefieres interfaz gráfica, FileZilla sirve igual: host `127.0.0.1`, puerto `21`,
+usuario y contraseña del `.env`, y modo pasivo.
+
+#### 4. Comprobar que está dentro
+
+Tres comprobaciones, de la más directa a la más visible:
+
+    # Lo ve el contenedor FTP dentro del volumen, con dueño y permisos.
+    docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
+
+    # Lo ve el contenedor de WordPress, que monta el mismo volumen.
+    docker compose -f srcs/docker-compose.yml exec wordpress ls -l /var/www/wordpress/granjero.txt
+
+    # Lo sirve NGINX en el navegador, porque está en la raíz del sitio.
+    curl -k https://aitorres.42.fr/granjero.txt
+
+El `-k` de curl acepta el certificado autofirmado. En el navegador hay que pasar
+la advertencia de seguridad y se verá el texto `granjero busca esposa`. Que
+aparezca en la web es la prueba de que el archivo está en el volumen y no en una
+carpeta suelta del contenedor.
+
+#### 5. Bajarlo de vuelta
+
+    # Descarga el archivo del volumen al escritorio con otro nombre.
+    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/granjero.txt -o ~/Escritorio/granjero_bajado.txt
+
+    # Compara original y copia: sin salida significa que son idénticos.
+    diff ~/Escritorio/granjero.txt ~/Escritorio/granjero_bajado.txt && echo "IDA Y VUELTA OK"
+
+#### 6. Prueba de ida y vuelta con dos nombres
+
+Para dejar constancia de que la comunicación funciona en los dos sentidos, se
+usa un archivo que sube y otro que baja, con nombres distintos:
+
+    # Crea el archivo que viaja hacia la VM.
+    printf 'cuando tu vas, yo vengo de alla\n' > ~/Escritorio/cuando_tu_vas.txt
+
+    # Súbelo al volumen de WordPress.
+    curl --user ftpuser:CONTRASEÑA_FTP -T ~/Escritorio/cuando_tu_vas.txt ftp://127.0.0.1/cuando_tu_vas.txt
+
+    # Bájalo del volumen con el nombre de vuelta.
+    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/cuando_tu_vas.txt -o ~/Escritorio/yo_vengo_de_alla.txt
+
+    # Confirma que el contenido que baja es el que subió.
+    diff ~/Escritorio/cuando_tu_vas.txt ~/Escritorio/yo_vengo_de_alla.txt && echo "COMUNICACION OK"
+
+El archivo se puede dejar dentro del volumen: quedará accesible en
+`https://aitorres.42.fr/cuando_tu_vas.txt` y desaparecerá solo cuando se borre
+por FTP o con `make reset`.
+
+#### 7. Limpiar
+
+    # Borra los archivos de prueba del volumen por FTP.
+    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/ -Q 'DELE granjero.txt'
+    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/ -Q 'DELE cuando_tu_vas.txt'
+
+    # Borra las copias locales del escritorio.
+    rm -f ~/Escritorio/granjero.txt ~/Escritorio/granjero_bajado.txt ~/Escritorio/cuando_tu_vas.txt ~/Escritorio/yo_vengo_de_alla.txt
+
+    # Confirma que el volumen queda limpio: debe responder No such file or directory.
+    docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
 
 
-La idea general
-El bonus pide añadir un servidor FTP en su propio contenedor y conectarlo al volumen donde WordPress guarda sus archivos. Así puedes usar un cliente FTP para subir o modificar archivos de ese volumen.
+PRUEBA PROPIA
 
-Hasta ahora hemos preparado esos archivos:
+ENVIAR UN ARCHIVO:
+  Paso 1 — Crear el archivo en el escritorio de Ubuntu (host de 42)
+  <!-- SHELL42%: -->
+    printf 'granjero busca esposa\n' > ~/Desktop/granjero.txt
+    ls -l ~/Desktop/granjero.txt && cat ~/Desktop/granjero.txt
 
-srcs/requirements/ftp/Dockerfile
-srcs/requirements/ftp/conf/vsftpd.conf
-srcs/requirements/ftp/conf/entrypoint.sh
-Y añadimos el servicio ftp a srcs/docker-compose.yml. El compose ha pasado config --quiet en la VM, así que su estructura y variables se validan; aún falta construir y probar el contenedor y las conexiones.
+  Paso 2 — Copiar el archivo <!-- SHELL42%: -->
+    scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
+    <!-- metes contraseña user aitorres -->
 
-Qué hace cada pieza
-Dockerfile define cómo construir la imagen ftp:1.0: parte de Debian Bookworm, instala vsftpd y copia dentro del contenedor la configuración y el script de arranque. También crea el directorio vacío que vsftpd necesita para el chroot. La imagen no lleva contraseñas incorporadas.
+  Paso 3 - Subir el archivo al volumen por FTP (VM)
+  <!-- En la VM -->
+    curl -v --user ftpuser:test-ftp-123 -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
 
-vsftpd.conf configura el servidor FTP. Desactiva el acceso anónimo, permite entrar con un usuario local del contenedor y habilita subir, borrar y renombrar archivos. El usuario queda encerrado en su directorio de WordPress. También activa el modo pasivo y fija su rango de puertos en 21000–21010, además del puerto de control 21.
+  Paso 4 — Comprobar que está dentro del volumen <!-- En la VM -->
+    docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
+    curl -ks https://aitorres.42.fr/granjero.txt | iconv -f UTF-16LE -t UTF-8
 
-entrypoint.sh se ejecuta al arrancar el contenedor. Comprueba que existan FTP_USER y FTP_PASSWORD, crea el usuario si aún no existe, establece su contraseña y le da permisos de escritura sobre el volumen compartido. Si recibe FTP_PASV_ADDRESS, actualiza la dirección pasiva dentro del contenedor. Finalmente ejecuta vsftpd como proceso principal para que Docker pueda supervisarlo.
+RECIBIR/DESCARGAR UN ARCHIVO
 
-El bloque ftp del compose construye esa imagen, la conecta a la red inception_net, espera a que arranque WordPress y monta wordpress_data en /var/www/wordpress con escritura. También publica el puerto 21 y el rango pasivo 21000–21010. Ese es el mismo volumen de archivos que utiliza WordPress; no hemos añadido otro volumen para el FTP.
+  Paso 1 - DESCARGAR UN ARCHIVO <!-- En la VM -->
+    curl -v --user ftpuser:test-ftp-123 ftp://127.0.0.1/wp-login.php -o ~/wp-login.php
 
-Las credenciales y la dirección pasiva
-Las variables se guardan en srcs/.env, junto al compose, y no se suben al repositorio. En la VM ya verificaste que están FTP_USER, FTP_PASSWORD y FTP_PASV_ADDRESS, y que Docker Compose valida la configuración.
+  Paso 2 — Traerlo de la VM a PC <!-- SHELL42%: -->
+    scp -P 2222 aitorres@127.0.0.1:~/wp-login.php .
 
-FTP_PASV_ADDRESS=127.0.0.1 está pensado para probar conectándote desde la propia VM. Si luego el cliente está en otra máquina, habrá que cambiarlo a la dirección accesible de la VM; el entrypoint la aplicará al arrancar el contenedor.
-
-
-
-
-
+  Paso 3 - Si quieres certificarlo
+    sha256sum ~/wp-login.php
+    docker compose -f srcs/docker-compose.yml exec ftp sha256sum /var/www/wordpress/wp-login.php
 
 
 
+
+
+
+
+
+Enviar por la powershell
+scp -P 2222 .\granjero.txt aitorres@127.0.0.1:~/
+  <!-- La -P va en mayúscula en scp; en ssh el puerto es -p minúscula. Si te pide contraseña, es la de aitorres en la VM. -->
+  <!-- PS C:\Users\aitor\Desktop> scp -P 2222 .\granjero.txt aitorres@127.0.0.1:~/
+    aitorres@127.0.0.1's password:
+    granjero.txt                                                                                                               100%   48    23.4KB/s   00:00
+  PS C:\Users\aitor\Desktop> -->
+  3 - En la VM, ejecuta:
+    curl -v --user ftpuser:test-ftp-123 -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
+  <!-- 150 Ok to send data y 226 Transfer complete. Esos dos códigos son la prueba de que la transferencia se completó; -->
+  
 
 
 

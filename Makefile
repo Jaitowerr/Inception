@@ -1,4 +1,5 @@
-.PHONY: all up build down re ps logs reset help
+.PHONY: all up build down re ps logs reset help ftp_env ftp_down ftp_ls
+
 
 NAME = inception
 COMPOSE = docker compose -f srcs/docker-compose.yml
@@ -50,6 +51,38 @@ reset:
 	$(INTRO)
 	$(COMPOSE) down -v
 
+
+# Archivo de entorno local con las credenciales; no está versionado.
+ENV_FILE = srcs/.env
+FTP_USER = $(shell grep -sE '^FTP_USER=' $(ENV_FILE) | cut -d= -f2-)
+FTP_PASSWORD = $(shell grep -sE '^FTP_PASSWORD=' $(ENV_FILE) | cut -d= -f2-)
+
+# Sube un archivo de la VM al volumen: make ftp_env FILE=granjero.txt
+ftp_env:
+	@test -n "$(FILE)" || { printf 'Uso: make ftp_env FILE=<ruta>\n'; exit 1; }
+	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' -T '$(FILE)' 'ftp://127.0.0.1/$(notdir $(FILE))'
+
+# Baja un archivo del volumen al directorio actual: make ftp_down FILE=wp-login.php
+ftp_down:
+	@test -n "$(FILE)" || { printf 'Uso: make ftp_down FILE=<nombre>\n'; exit 1; }
+	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/$(FILE)' -o '$(FILE)'
+
+# Lista la raíz del volumen por FTP, para ver qué hay dentro.
+ftp_ls:
+	curl -s --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/'
+
+
+
+
+
+
+
+
+
+
+
+
+
 # Muestra la lista de targets disponibles y qué hace cada uno.
 help:
 	@printf '\033[1;33mInception\033[0m — uso: make [target]\n\n'
@@ -61,5 +94,8 @@ help:
 	@printf '  \033[1mps\033[0m      Muestra el estado de los contenedores.\n'
 	@printf '  \033[1mlogs\033[0m    Sigue los logs de todos los servicios.\n'
 	@printf '  \033[1mreset\033[0m   down -v: borra también los volúmenes y sus datos. Luego usa make up.\n'
+	@printf '  \033[1mftp_env\033[0m   Sube un archivo al volumen: make ftp_env FILE=<ruta>.\n'
+	@printf '  \033[1mftp_down\033[0m  Baja un archivo del volumen: make ftp_down FILE=<nombre>.\n'
+	@printf '  \033[1mftp_ls\033[0m    Lista la raíz del volumen por FTP.\n'
 	@printf '  \033[1mhelp\033[0m    Muestra esta ayuda.\n'
 	

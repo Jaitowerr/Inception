@@ -2,9 +2,18 @@
 
 ## Servicios
 
+Servicios obligatorios:
+
 - **NGINX**: único punto de entrada; sirve el sitio por HTTPS en el puerto 443.
 - **WordPress (PHP-FPM)**: el sitio web y su panel de administración.
 - **MariaDB**: base de datos de WordPress; no es accesible desde fuera.
+
+Servicios del bonus:
+
+- **static**: sitio estático independiente, servido por HTTP en el puerto 8080.
+  No usa WordPress ni base de datos: devuelve siempre la misma página.
+- **ftp**: servidor FTP que da acceso de lectura y escritura a los archivos de
+  WordPress, para subir y bajar archivos sin entrar en la máquina.
 
 ## Arrancar y parar
 
@@ -23,10 +32,14 @@ Desde la raíz del repositorio:
 
 - Sitio: `https://aitorres.42.fr`
 - Panel de administración: `https://aitorres.42.fr/wp-admin`
+- Sitio estático del bonus: `http://127.0.0.1:8080`
 
 El certificado es autofirmado, así que el navegador mostrará una advertencia
 que hay que aceptar. El dominio debe resolver a la máquina donde corre el
 proyecto (archivo `hosts`).
+
+El sitio estático no usa certificado ni dominio: se abre por HTTP con la
+dirección y el puerto, y no muestra ninguna advertencia.
 
 ## Credenciales
 
@@ -39,8 +52,71 @@ Las cuentas de WordPress son:
 
 Sus contraseñas se guardan fuera del repositorio.
 
+El FTP usa su propio usuario, también definido en `srcs/.env` mediante
+`FTP_USER` y `FTP_PASSWORD`. Si falta cualquiera de las dos, el contenedor del
+FTP no arranca y lo indica con un mensaje claro.
+
+## FTP: subir y bajar archivos
+
+El FTP sirve para mover archivos a mano: subir una imagen, dejar un documento o
+bajar una copia de algo que ya está en el sitio. La raíz del FTP es la raíz de
+WordPress, así que lo que subes aparece en el sitio y lo que hay en el sitio lo
+puedes descargar. No hay una carpeta aparte que luego haya que copiar a mano.
+
+### Conectarse
+
+Con un cliente gráfico como FileZilla:
+
+- Servidor: `127.0.0.1`
+- Puerto: `21`
+- Usuario y contraseña: los de `FTP_USER` y `FTP_PASSWORD` de `srcs/.env`
+- Modo de transferencia: pasivo
+
+Desde una terminal, con `curl`:
+
+    # Lista la raíz del volumen de WordPress a través del FTP.
+    curl --user "$FTP_USER:$FTP_PASSWORD" ftp://127.0.0.1/
+
+### Subir un archivo
+
+    # Sube un archivo local a la raíz del volumen de WordPress.
+    curl --user "$FTP_USER:$FTP_PASSWORD" -T archivo.txt ftp://127.0.0.1/archivo.txt
+
+El archivo queda en el volumen y NGINX lo sirve como archivo estático, así que se
+puede abrir en el navegador en `https://aitorres.42.fr/archivo.txt`.
+
+### Bajar un archivo
+
+    # Descarga un archivo del volumen al directorio actual.
+    curl --user "$FTP_USER:$FTP_PASSWORD" ftp://127.0.0.1/archivo.txt -o archivo.txt
+
+### Borrar un archivo
+
+    # Borra un archivo del volumen por FTP.
+    curl --user "$FTP_USER:$FTP_PASSWORD" ftp://127.0.0.1/ -Q 'DELE archivo.txt'
+
+### Qué permisos tienen los archivos subidos
+
+Los archivos que ya estaban en el volumen pertenecen a `www-data` con permisos
+`775`. Los que se suben por FTP quedan como `ftpuser` con permisos `644`, porque
+el servidor aplica `local_umask=022`. WordPress los puede leer, pero no
+reescribirlos. Si un archivo subido tiene que ser modificable por WordPress, hay
+que ajustar sus permisos dentro del contenedor.
+
+### Si la conexión se queda colgada
+
+El FTP usa dos conexiones: una de control por el puerto 21 y otra de datos. En
+modo pasivo el servidor abre un puerto alto del rango 21000-21010 y le dice al
+cliente a cuál conectarse. Si ese rango no es alcanzable, la conexión de control
+funciona pero la transferencia se queda esperando. En ese caso hay que revisar
+que los puertos estén publicados y que `FTP_PASV_ADDRESS` en `srcs/.env` tenga
+una dirección que el cliente pueda alcanzar.
+
 ## Comprobar que todo funciona
 
-- `make ps`: los tres contenedores deben aparecer en estado `Up`.
+- `make ps`: los cinco contenedores deben aparecer en estado `Up`: `mariadb`,
+  `wordpress`, `nginx`, `static` y `ftp`.
 - `make logs`: muestra los registros de los servicios en tiempo real.
 - `https://aitorres.42.fr` debe cargar el sitio sin volver al instalador.
+- `http://127.0.0.1:8080` debe mostrar el sitio estático del bonus.
+- El FTP debe listar el contenido del volumen con el usuario de `srcs/.env`.

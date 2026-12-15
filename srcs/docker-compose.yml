@@ -94,7 +94,7 @@ services:
     # Publica el puerto del sitio estático: el bonus permite abrirlo.
     ports:
       # Puerto 8080 del host hacia el 80 del contenedor.
-      - "8080:80"
+      - "4444:80"
     # Conecta el servicio a la red del proyecto.
     networks:
       # Red compartida con el resto de servicios.

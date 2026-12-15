@@ -1,11 +1,263 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <title>Inception — aitorres</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inception — aitorres</title>
+<style>
+  :root {
+    --p: 0;
+    --hue: 230;
+    --bg1: hsl(var(--hue) 45% 10%);
+    --bg2: hsl(calc(var(--hue) + 40) 50% 5%);
+    --accent: hsl(calc(var(--hue) + 120) 90% 70%);
+    --text: #e8ecf7;
+    --muted: #9aa4c4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: linear-gradient(180deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* barra de progreso */
+  #bar {
+    position: fixed; top: 0; left: 0; height: 3px; width: 100%;
+    background: var(--accent); transform-origin: left;
+    transform: scaleX(var(--p)); z-index: 50;
+    box-shadow: 0 0 12px var(--accent);
+  }
+
+  /* medidor de profundidad */
+  #depth {
+    position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
+    z-index: 40; text-align: center; font-size: .75rem; letter-spacing: .15em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  #depth .track {
+    width: 2px; height: 160px; margin: 10px auto; background: #ffffff22; position: relative;
+  }
+  #depth .fill {
+    position: absolute; left: 0; top: 0; width: 100%;
+    height: calc(var(--p) * 100%); background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+  #depth b { color: var(--accent); font-size: 1rem; display: block; }
+
+  /* estrellas */
+  .stars, .stars::before, .stars::after {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, #fff9, transparent),
+      radial-gradient(1px 1px at 70% 20%, #fff7, transparent),
+      radial-gradient(2px 2px at 40% 80%, #fff8, transparent),
+      radial-gradient(1px 1px at 85% 65%, #fff6, transparent),
+      radial-gradient(1px 1px at 10% 70%, #fff7, transparent),
+      radial-gradient(2px 2px at 55% 45%, #fff5, transparent);
+    background-size: 600px 600px;
+    animation: drift 80s linear infinite;
+  }
+  .stars::before { background-size: 380px 380px; animation-duration: 55s; opacity: .7; }
+  .stars::after  { background-size: 900px 900px; animation-duration: 120s; opacity: .5; }
+  @keyframes drift { to { background-position: 0 -1200px; } }
+
+  section {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 80px 24px; text-align: center;
+  }
+
+  /* HERO */
+  .hero h1 {
+    font-size: clamp(3rem, 12vw, 9rem); font-weight: 900; letter-spacing: .08em;
+    text-transform: uppercase; line-height: 1;
+    background: linear-gradient(90deg, #fff, var(--accent), #fff);
+    background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
+    color: transparent; animation: shine 6s linear infinite;
+    transform: translateY(calc(var(--p) * -300px)); 
+  }
+  @keyframes shine { to { background-position: 200% center; } }
+  .hero p { color: var(--muted); margin-top: 18px; font-size: 1.15rem; max-width: 520px; }
+  .hero .cursor::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--accent); }
+  @keyframes blink { 50% { opacity: 0; } }
+  .hint { margin-top: 60px; color: var(--muted); font-size: .85rem; letter-spacing: .2em; animation: bob 2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(10px); } }
+
+  /* NIVELES */
+  .level { perspective: 1000px; }
+  .card {
+    width: min(560px, 92vw); padding: 40px 36px; border-radius: 20px;
+    background: #ffffff0d; border: 1px solid #ffffff22;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    opacity: 0; transform: translateY(80px) rotateX(25deg) scale(.92);
+    transition: opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1);
+    box-shadow: 0 20px 60px #0006;
+  }
+  .card.in { opacity: 1; transform: none; }
+  .tag { font-size: .75rem; letter-spacing: .3em; color: var(--accent); text-transform: uppercase; }
+  .card h2 { font-size: 2.2rem; margin: 10px 0 12px; }
+  .card p { color: var(--muted); }
+  code {
+    display: inline-block; margin-top: 18px; padding: 6px 12px; border-radius: 8px;
+    background: #0008; color: var(--accent); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9rem;
+  }
+
+  /* cajas anidadas (sueño dentro de sueño) */
+  .nest {
+    margin: 0 auto 36px; display: grid; place-items: center;
+  }
+  .nest div {
+    border: 2px solid var(--accent); border-radius: 12px; display: grid; place-items: center;
+    animation: breathe 4s ease-in-out infinite;
+  }
+  .nest > div { width: 220px; height: 220px; }
+  .nest > div > div { width: 78%; height: 78%; animation-delay: .4s; }
+  .nest > div > div > div { width: 76%; height: 76%; animation-delay: .8s; }
+  .nest > div > div > div > div { width: 70%; height: 70%; animation-delay: 1.2s; background: var(--accent); opacity: .85; }
+  @keyframes breathe { 50% { transform: scale(1.06) rotate(2deg); } }
+
+  /* TOTEM */
+  .totem { cursor: pointer; width: 150px; height: 190px; margin-bottom: 30px; }
+  .totem svg { width: 100%; height: 100%; overflow: visible; }
+  .totem .top { transform-origin: 50% 90%; animation: spin 1.2s linear infinite, wobble 6s ease-in-out infinite; }
+  .totem.fallen .top { animation: fall 1s ease-in forwards; }
+  @keyframes wobble { 50% { transform: rotate(5deg); } }
+  @keyframes spin { to { filter: hue-rotate(40deg); } }
+  @keyframes fall { to { transform: rotate(75deg) translateX(30px); } }
+  .shadow { fill: #0006; animation: sh 1.2s ease-in-out infinite alternate; transform-origin: center; }
+  @keyframes sh { to { transform: scaleX(1.15); } }
+  .final h2 { font-size: clamp(2rem, 6vw, 3.5rem); }
+  .final p { color: var(--muted); margin-top: 10px; min-height: 1.6em; }
+
+  footer { text-align: center; padding: 30px; color: var(--muted); font-size: .8rem; }
+
+  @media (max-width: 700px) { #depth { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    .card { opacity: 1; transform: none; }
+  }
+</style>
 </head>
 <body>
+<div class="stars"></div>
+<div id="bar"></div>
+
+<div id="depth">
+  profundidad
+  <div class="track"><div class="fill"></div></div>
+  <b id="lvl">Nivel 0</b>
+</div>
+
+<section class="hero">
   <h1>Inception</h1>
-  <p>Sitio estatico servido por NGINX en su propio contenedor.</p>
+  <p class="cursor" id="typed"></p>
+  <div class="hint">▼ BAJA PARA SOÑAR MÁS PROFUNDO ▼</div>
+</section>
+
+<section class="level" data-level="1">
+  <div class="card">
+    <span class="tag">Nivel 1</span>
+    <h2>La máquina host</h2>
+    <p>Todo empieza en la realidad: una máquina virtual con Debian, tu teclado y demasiado café.</p>
+    <code>$ make</code>
+  </div>
+</section>
+
+<section class="level" data-level="2">
+  <div class="card">
+    <span class="tag">Nivel 2</span>
+    <h2>Docker Compose</h2>
+    <p>Un sueño dentro de la máquina. Redes, volúmenes y secretos, todo definido en un solo archivo.</p>
+    <code>docker compose up -d --build</code>
+  </div>
+</section>
+
+<section class="level" data-level="3">
+  <div class="card">
+    <div class="nest"><div><div><div><div></div></div></div></div></div>
+    <span class="tag">Nivel 3</span>
+    <h2>El contenedor NGINX</h2>
+    <p>Un sueño dentro de otro sueño. Esta página la sirve NGINX desde su propio contenedor, con TLS y todo.</p>
+    <code>listen 443 ssl;</code>
+  </div>
+</section>
+
+<section class="level" data-level="4">
+  <div class="card">
+    <span class="tag">Limbo</span>
+    <h2>Tú, leyendo esto</h2>
+    <p>Has llegado tan hondo que ya no recuerdas si empezaste con un <i>Dockerfile</i> o con un <i>docker-compose.yml</i>.</p>
+    <code>sleep infinity</code>
+  </div>
+</section>
+
+<section class="final" data-level="5">
+  <div class="totem" id="totem" title="Haz clic">
+    <svg viewBox="0 0 100 130">
+      <ellipse class="shadow" cx="50" cy="122" rx="24" ry="5"/>
+      <g class="top">
+        <path d="M50 120 L38 95 L62 95 Z" fill="#c9d2ee"/>
+        <ellipse cx="50" cy="95" rx="30" ry="9" fill="#e8ecf7"/>
+        <path d="M20 95 Q50 40 80 95 Z" fill="#aab6dd"/>
+        <rect x="47" y="20" width="6" height="38" rx="3" fill="#e8ecf7"/>
+        <circle cx="50" cy="18" r="6" fill="#e8ecf7"/>
+      </g>
+    </svg>
+  </div>
+  <h2>¿Sigue girando?</h2>
+  <p id="msg">Haz clic en el tótem para averiguarlo.</p>
+</section>
+
+<footer>Inception · 42 Madrid · hecho con HTML, CSS y un poco de sueño</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var lvl = document.getElementById('lvl');
+  var levels = ['Nivel 0', 'Nivel 1', 'Nivel 2', 'Nivel 3', 'Limbo', 'Despierto'];
+
+  function onScroll() {
+    var max = document.documentElement.scrollHeight - innerHeight;
+    var p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+    root.style.setProperty('--p', p.toFixed(4));
+    root.style.setProperty('--hue', (230 + p * 120).toFixed(1));
+    lvl.textContent = levels[Math.min(levels.length - 1, Math.round(p * (levels.length - 1)))];
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  onScroll();
+
+  // aparición de las tarjetas
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) e.target.classList.add('in');
+    });
+  }, { threshold: .35 });
+  document.querySelectorAll('.card').forEach(function (c) { io.observe(c); });
+
+  // texto que se escribe solo
+  var text = 'Un sueño dentro de un contenedor dentro de un sueño.';
+  var el = document.getElementById('typed'), i = 0;
+  (function type() {
+    if (i <= text.length) { el.textContent = text.slice(0, i++); setTimeout(type, 45); }
+  })();
+
+  // tótem
+  var totem = document.getElementById('totem');
+  var msg = document.getElementById('msg');
+  var fallen = false;
+  totem.addEventListener('click', function () {
+    fallen = !fallen;
+    totem.classList.toggle('fallen', fallen);
+    msg.textContent = fallen
+      ? 'Se ha caído: estás en la realidad. Ahora a hacer push.'
+      : 'Sigue girando... quizá aún sueñas.';
+  });
+})();
+</script>
 </body>
 </html>

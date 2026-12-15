@@ -101,6 +101,28 @@ services:
       - inception_net
 
 
+# Define el servicio Adminer para administrar MariaDB desde el navegador.
+  adminer:
+    # Construye la imagen con el Dockerfile de esta carpeta.
+    build: ./requirements/adminer
+    # Asigna una etiqueta fija a la imagen, sin usar latest.
+    image: adminer:1.0
+    # Reinicia el contenedor automáticamente al reiniciar Docker.
+    restart: always
+    # Espera a que MariaDB arranque antes de iniciar Adminer.
+    depends_on:
+      # Nombre del servicio de base de datos en Compose.
+      - mariadb
+    # Publica la interfaz web de Adminer en un puerto adicional del host.
+    ports:
+      # Puerto 8081 del host hacia el puerto 80 del contenedor.
+      - "8081:80"
+    # Conecta Adminer a la red privada para acceder a MariaDB.
+    networks:
+      # Red compartida con MariaDB.
+      - inception_net
+      
+
 # Define el servicio FTP del bonus, apuntando al volumen de WordPress.
   ftp:
     # Construye la imagen usando el Dockerfile de esta carpeta.

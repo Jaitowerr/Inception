@@ -28,5 +28,11 @@ chgrp -R www-data /var/www/wordpress
 # Da permiso de escritura al grupo sin cambiar el dueño de los archivos.
 chmod -R g+w /var/www/wordpress
 
+# Si el entorno define FTP_PASV_ADDRESS, sustituye la dirección pasiva por defecto.
+if [ -n "$FTP_PASV_ADDRESS" ]; then
+  # Reescribe pasv_address en la copia del contenedor, no en el archivo del repo.
+  sed -i "s|^pasv_address=.*|pasv_address=$FTP_PASV_ADDRESS|" /etc/vsftpd.conf
+fi
+
 # Arranca vsftpd como PID 1 para que Docker lo supervise y lo reinicie.
 exec vsftpd /etc/vsftpd.conf

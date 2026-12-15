@@ -119,6 +119,9 @@ services:
       FTP_USER: ${FTP_USER:?Falta FTP_USER}
       # Contraseña FTP, definida en el .env local no versionado.
       FTP_PASSWORD: ${FTP_PASSWORD:?Falta FTP_PASSWORD}
+      # Dirección que el servidor anuncia para el canal de datos pasivo.
+      FTP_PASV_ADDRESS: ${FTP_PASV_ADDRESS:-127.0.0.1}
+    
     # Publica el puerto de control y el rango pasivo del bonus.
     ports:
       # Puerto 21 del host hacia el 21 del contenedor.

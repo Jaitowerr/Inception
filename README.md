@@ -955,7 +955,32 @@ VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 
 
+# Bonus FTP
 
+
+La idea general
+El bonus pide añadir un servidor FTP en su propio contenedor y conectarlo al volumen donde WordPress guarda sus archivos. Así puedes usar un cliente FTP para subir o modificar archivos de ese volumen.
+
+Hasta ahora hemos preparado esos archivos:
+
+srcs/requirements/ftp/Dockerfile
+srcs/requirements/ftp/conf/vsftpd.conf
+srcs/requirements/ftp/conf/entrypoint.sh
+Y añadimos el servicio ftp a srcs/docker-compose.yml. El compose ha pasado config --quiet en la VM, así que su estructura y variables se validan; aún falta construir y probar el contenedor y las conexiones.
+
+Qué hace cada pieza
+Dockerfile define cómo construir la imagen ftp:1.0: parte de Debian Bookworm, instala vsftpd y copia dentro del contenedor la configuración y el script de arranque. También crea el directorio vacío que vsftpd necesita para el chroot. La imagen no lleva contraseñas incorporadas.
+
+vsftpd.conf configura el servidor FTP. Desactiva el acceso anónimo, permite entrar con un usuario local del contenedor y habilita subir, borrar y renombrar archivos. El usuario queda encerrado en su directorio de WordPress. También activa el modo pasivo y fija su rango de puertos en 21000–21010, además del puerto de control 21.
+
+entrypoint.sh se ejecuta al arrancar el contenedor. Comprueba que existan FTP_USER y FTP_PASSWORD, crea el usuario si aún no existe, establece su contraseña y le da permisos de escritura sobre el volumen compartido. Si recibe FTP_PASV_ADDRESS, actualiza la dirección pasiva dentro del contenedor. Finalmente ejecuta vsftpd como proceso principal para que Docker pueda supervisarlo.
+
+El bloque ftp del compose construye esa imagen, la conecta a la red inception_net, espera a que arranque WordPress y monta wordpress_data en /var/www/wordpress con escritura. También publica el puerto 21 y el rango pasivo 21000–21010. Ese es el mismo volumen de archivos que utiliza WordPress; no hemos añadido otro volumen para el FTP.
+
+Las credenciales y la dirección pasiva
+Las variables se guardan en srcs/.env, junto al compose, y no se suben al repositorio. En la VM ya verificaste que están FTP_USER, FTP_PASSWORD y FTP_PASV_ADDRESS, y que Docker Compose valida la configuración.
+
+FTP_PASV_ADDRESS=127.0.0.1 está pensado para probar conectándote desde la propia VM. Si luego el cliente está en otra máquina, habrá que cambiarlo a la dirección accesible de la VM; el entrypoint la aplicará al arrancar el contenedor.
 
 
 

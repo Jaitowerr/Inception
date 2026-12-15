@@ -10,6 +10,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends nginx && rm -rf
 # Copia la página del sitio al directorio que sirve NGINX por defecto.
 COPY conf/index.html /var/www/html/index.html
 
+# Copia el server block que hace escuchar a NGINX en el puerto 80.
+COPY conf/static.conf /etc/nginx/conf.d/static.conf
+
 # Elimina el sitio predeterminado de Debian para no duplicar el server block.
 RUN rm -f /etc/nginx/sites-enabled/default
 

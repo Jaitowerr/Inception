@@ -937,14 +937,24 @@ Ahora hay un cuarto contenedor, static, que no participa en nada de eso. Tiene s
 La diferencia práctica es que el sitio estático es contenido fijo. Cuando pides http://127.0.0.1:8080, NGINX devuelve el mismo archivo siempre, sin consultar base de datos y sin ejecutar código. Es más rápido y más simple, y por eso es el bonus más barato de los cuatro: no toca ninguna imagen existente ni obliga a reconstruir WordPress. Redis habría que añadir php-redis a la imagen de WordPress y un plugin; FTP obliga a montar vsftpd con usuarios y puertos pasivos sobre el volumen; Adminer necesita PHP y su propio servidor. El estático reutiliza el mismo patrón que ya dominas y demuestra que sabes levantar un servicio independiente con su Dockerfile, que es justo lo que pide el bonus.
 
 
+## cambiar puerto de salida, ejemplo de 8080 a 4444:
+Cambio — srcs/docker-compose.yml, en el servicio static
+  #Publica el puerto del sitio estático: el bonus permite abrirlo.
+    ports:
+      # Puerto 4444 de la VM hacia el 80 del contenedor, que es donde escucha NGINX.
+      - "4444:80"
+make re
+curl -I http://127.0.0.1:4444 debe dar 200 OK
+WINDOWS PWER SHELL
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 delete "static"
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 "static,tcp,127.0.0.1,4444,,4444"
+
+LINUX
+VBoxManage controlvm Inception natpf1 delete static
+VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 
-
-
-
-
-
-
+## cmabiar puerto de static por ejemplo del 80 al 44
 
 
 

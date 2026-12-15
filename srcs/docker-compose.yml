@@ -100,6 +100,45 @@ services:
       # Red compartida con el resto de servicios.
       - inception_net
 
+
+# Define el servicio FTP del bonus, apuntando al volumen de WordPress.
+  ftp:
+    # Construye la imagen usando el Dockerfile de esta carpeta.
+    build: ./requirements/ftp
+    # Da nombre y etiqueta a la imagen construida.
+    image: ftp:1.0
+    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
+    restart: always
+    # Arranca WordPress antes que el FTP, para que el volumen ya exista.
+    depends_on:
+      # Nombre del servicio del que depende.
+      - wordpress
+    # Pasa al contenedor las credenciales que lee entrypoint.sh.
+    environment:
+      # Usuario FTP, definido en el .env local no versionado.
+      FTP_USER: ${FTP_USER:?Falta FTP_USER}
+      # Contraseña FTP, definida en el .env local no versionado.
+      FTP_PASSWORD: ${FTP_PASSWORD:?Falta FTP_PASSWORD}
+      # Dirección que el servidor anuncia para el canal de datos pasivo.
+      FTP_PASV_ADDRESS: ${FTP_PASV_ADDRESS:-127.0.0.1}
+    
+    # Publica el puerto de control y el rango pasivo del bonus.
+    ports:
+      # Puerto 21 del host hacia el 21 del contenedor.
+      - "21:21"
+      # Rango pasivo del host hacia el mismo rango del contenedor.
+      - "21000-21010:21000-21010"
+    # Monta el volumen de WordPress en lectura y escritura.
+    volumes:
+      # El mismo volumen que usan WordPress y NGINX, sin :ro para poder subir.
+      - wordpress_data:/var/www/wordpress
+    # Conecta el servicio a la red del proyecto.
+    networks:
+      # Red compartida con el resto de servicios.
+      - inception_net
+
+
+
 # Declara los volúmenes nombrados que usan los servicios.
 volumes:
   mariadb_data:

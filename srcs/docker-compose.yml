@@ -83,6 +83,22 @@ services:
       # Red compartida con WordPress y MariaDB.
       - inception_net
 
+# Define el servicio del sitio estático del bonus.
+  static:
+    # Construye la imagen usando el Dockerfile de esta carpeta.
+    build: ./requirements/static
+    # Da nombre y etiqueta a la imagen construida.
+    image: static:1.0
+    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
+    restart: always
+    # Publica el puerto del sitio estático: el bonus permite abrirlo.
+    ports:
+      # Puerto 8080 del host hacia el 80 del contenedor.
+      - "8080:80"
+    # Conecta el servicio a la red del proyecto.
+    networks:
+      # Red compartida con el resto de servicios.
+      - inception_net
 
 # Declara los volúmenes nombrados que usan los servicios.
 volumes:

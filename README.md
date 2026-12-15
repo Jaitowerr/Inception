@@ -921,33 +921,37 @@ Persistencia y red explica que los volúmenes nombrados mariadb_data y wordpress
 
 
 
-Borrador de issues, en orden
-Instalar Debian en VirtualBox — crear la VM y dejar una instalación limpia que se pueda reproducir.
-Documentar y respaldar la VM base — guardar una instantánea antes de instalar herramientas del proyecto; no incluir datos personales en el repositorio.
-Preparar Git y la estructura inicial — crear README.md, Makefile y srcs/.
-Instalar y comprobar Docker y Compose en Debian.
-Diseñar la red, servicios y volúmenes — entender el esquema antes de escribir la configuración.
-Crear MariaDB — Dockerfile propio, inicialización y persistencia.
-Crear WordPress con PHP-FPM — Dockerfile propio y conexión a la base de datos.
-Crear NGINX — Dockerfile propio, TLS y acceso por el puerto 443.
-Conectar servicios con Docker Compose — red, volúmenes nombrados y política de reinicio.
-Añadir configuración local y secretos seguros — preparar ejemplos sin credenciales reales y excluir archivos locales con .gitignore.
-Crear el Makefile — construir y levantar la infraestructura.
-Configurar dominio local y probar el sitio — usar <42-login>.42.fr.
-Verificar persistencia y recuperación — reiniciar contenedores y comprobar que los datos siguen ahí.
-Completar USER_DOC.md y DEV_DOC.md.
-Revisar todos los requisitos obligatorios con una checklist.
-Intentar los bonus, solo cuando la parte obligatoria funcione perfectamente: Redis, FTP, sitio estático, Adminer y un servicio justificado.
 
 
 
+<!-- README CREADO HASTA AQUI, A APRTIR DE AQUI NO CREADO, BONUS: -->
 
 
 
+# STATIC
+
+Antes tenías tres contenedores y un solo camino de entrada. NGINX escuchaba en el 443 con TLS, hablaba con WordPress por el 9000, WordPress hablaba con MariaDB por el 3306, y los dos volúmenes guardaban la base de datos y los archivos del sitio. Todo lo que veías en el navegador lo generaba WordPress en PHP en cada petición, consultando la base de datos. Ese es el obligatorio y sigue igual.
+
+Ahora hay un cuarto contenedor, static, que no participa en nada de eso. Tiene su propia imagen static:1.0, construida desde su propio Dockerfile sobre Debian Bookworm, con NGINX instalado y un único archivo copiado dentro: index.html. No lleva PHP, no lleva WordPress, no lleva MariaDB, no lleva TLS y no monta ningún volumen. Escucha en el puerto 80 del contenedor y Compose lo publica en el 8080 del host, que es un puerto extra permitido porque el subject dice que para el bonus «you may open more ports to suit your needs». Comparte la red inception_net con los demás, pero no necesita hablar con nadie: sirve el HTML y ya.
+
+La diferencia práctica es que el sitio estático es contenido fijo. Cuando pides http://127.0.0.1:8080, NGINX devuelve el mismo archivo siempre, sin consultar base de datos y sin ejecutar código. Es más rápido y más simple, y por eso es el bonus más barato de los cuatro: no toca ninguna imagen existente ni obliga a reconstruir WordPress. Redis habría que añadir php-redis a la imagen de WordPress y un plugin; FTP obliga a montar vsftpd con usuarios y puertos pasivos sobre el volumen; Adminer necesita PHP y su propio servidor. El estático reutiliza el mismo patrón que ya dominas y demuestra que sabes levantar un servicio independiente con su Dockerfile, que es justo lo que pide el bonus.
 
 
+## cambiar puerto de salida, ejemplo de 8080 a 4444:
+Cambio — srcs/docker-compose.yml, en el servicio static
+  #Publica el puerto del sitio estático: el bonus permite abrirlo.
+    ports:
+      # Puerto 4444 de la VM hacia el 80 del contenedor, que es donde escucha NGINX.
+      - "4444:80"
+make re
+curl -I http://127.0.0.1:4444 debe dar 200 OK
+WINDOWS PWER SHELL
+  & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 delete "static"
+  & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
-
+LINUX
+VBoxManage controlvm Inception natpf1 delete static
+VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 
 

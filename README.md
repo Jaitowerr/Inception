@@ -955,7 +955,10 @@ VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 
 
-### FTP (bonus)
+
+
+
+# FTP (bonus)
 
 El bonus añade un servidor FTP en su propio contenedor para poder subir y bajar
 archivos del volumen de WordPress sin entrar en la máquina. Es el quinto
@@ -1044,57 +1047,77 @@ que la prueba real es conectarse, no mirar los logs.
 ### PRUEBA
 
 Esta prueba mueve un archivo real desde el escritorio de la máquina anfitriona
-hasta el volumen de WordPress, comprueba que está dentro y lo vuelve a bajar. El
-ciclo listar, subir y borrar ya se verificó desde la propia VM; el tramo desde el
-escritorio del anfitrión es el que se ejecuta aquí.
+hasta el volumen de WordPress, comprueba que está dentro y lo vuelve a bajar.
+
+#### 0. Por qué son dos tramos y no uno
+
+Aquí está el punto que más cuesta ver al principio. El FTP escucha en la VM,
+pero la VM está detrás de la NAT de VirtualBox, que solo reenvía dos puertos al
+anfitrión: el 2222 para SSH y el 443 para HTTPS. El 21 y el rango 21000-21010 no
+están reenviados, así que desde el escritorio del anfitrión no se llega al FTP.
+
+De ahí que el transporte se parta en dos tramos con dos herramientas distintas:
+
+- **`scp` sobre el puerto 2222**: mueve el archivo entre el escritorio del
+  anfitrión y el home de la VM. Es el único puerto que la NAT deja pasar.
+- **`make` sobre el puerto 21**: mueve el archivo entre el home de la VM y el
+  volumen de WordPress. Aquí ya estamos dentro de la VM, donde el FTP sí es
+  alcanzable en `127.0.0.1`.
+
+Ninguna de las dos sustituye a la otra: `make` no puede hablar con el escritorio
+del anfitrión porque no lo alcanza, y `scp` no puede escribir en el volumen
+porque no conoce el FTP. Juntas cubren el trayecto completo.
 
 #### 1. Preparar el archivo
 
-En el escritorio de la máquina anfitriona:
+En el escritorio de la máquina anfitriona. En el host de 42, que es Ubuntu:
 
     # Crea el archivo de prueba con el contenido pedido.
-    printf 'granjero busca esposa\n' > ~/Escritorio/granjero.txt
+    printf 'granjero busca esposa\n' > ~/Desktop/granjero.txt
 
     # Comprueba el contenido antes de enviarlo.
-    cat ~/Escritorio/granjero.txt
+    ls -l ~/Desktop/granjero.txt && cat ~/Desktop/granjero.txt
 
-Si el escritorio se llama `Desktop`, cambia la ruta por `~/Desktop/granjero.txt`.
+En Windows, desde PowerShell:
 
-#### 2. Abrir el camino de red
+    # Set-Content es el equivalente a printf en PowerShell.
+    Set-Content -Path "$env:USERPROFILE\Desktop\granjero.txt" -Value "granjero busca esposa"
 
-El contenedor publica los puertos en la VM, pero desde el anfitrión hay que
-atravesar la NAT de VirtualBox. En la configuración de la VM, en Red, Avanzado,
-Reenvío de puertos, añade reglas TCP del host al invitado:
+    # Comprueba que existe y enseña su contenido.
+    Get-Content "$env:USERPROFILE\Desktop\granjero.txt"
 
-- host `21` hacia invitado `21`.
-- host `21000` hacia invitado `21000`, y así hasta `21010`.
+Si el escritorio se llama `Escritorio`, cambia la ruta por `~/Escritorio/granjero.txt`.
 
-Si tu versión de VirtualBox acepta rangos en el campo del puerto invitado, basta
-una regla para `21000-21010`. Con estas reglas y conectando a `127.0.0.1`,
-`pasv_address=127.0.0.1` es justo el valor correcto, porque el cliente abre el
-canal de datos contra `127.0.0.1:2100x` del anfitrión y la NAT lo lleva al
-invitado.
+#### 2. Subir: del escritorio a la VM con scp
 
-Si en lugar de NAT usas adaptador puente y te conectas desde otra máquina, define
-`FTP_PASV_ADDRESS` con la IP de la VM en `srcs/.env` y recrea el contenedor.
+En el anfitrión. `-P` en mayúscula es el puerto; `-p` minúscula conserva fechas y
+no es lo que queremos aquí.
 
-#### 3. Subir el archivo por FTP
+    # Copia el archivo al home de la VM por el puerto 2222.
+    scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
 
-Desde el anfitrión, en Git Bash o en una terminal Linux:
+En Windows, la ruta local no admite `~`, porque PowerShell no la expande:
 
-    # Sube el archivo del escritorio a la raíz del volumen de WordPress.
-    curl --user ftpuser:CONTRASEÑA_FTP -T ~/Escritorio/granjero.txt ftp://127.0.0.1/granjero.txt
+    # $env:USERPROFILE se resuelve a C:\Users\aitor; el destino sí lleva ~ porque lo expande la VM.
+    scp -P 2222 "$env:USERPROFILE\Desktop\granjero.txt" aitorres@127.0.0.1:~/
 
-    # Lista el volumen por FTP para ver el archivo ya subido.
-    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/
+Pide la contraseña del usuario `aitorres` de la VM y termina con
+`granjero.txt  100%`.
 
-Sustituye `CONTRASEÑA_FTP` por el valor de `FTP_PASSWORD` de `srcs/.env`. Si
-prefieres interfaz gráfica, FileZilla sirve igual: host `127.0.0.1`, puerto `21`,
-usuario y contraseña del `.env`, y modo pasivo.
+#### 3. Subir: de la VM al volumen con make
+
+En la VM, desde la raíz del repositorio. `FILE` lleva la ruta local del archivo;
+el nombre remoto sale solo, porque la receta se queda con `notdir`.
+
+    # Entra en la raíz del repo, que es donde vive el Makefile.
+    cd ~/Inception
+
+    # Sube al volumen el archivo que acaba de llegar al home.
+    make ftp_env FILE=~/granjero.txt
+
+Termina con `226 Transfer complete` y los 48 bytes al `100%`.
 
 #### 4. Comprobar que está dentro
-
-Tres comprobaciones, de la más directa a la más visible:
 
     # Lo ve el contenedor FTP dentro del volumen, con dueño y permisos.
     docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
@@ -1103,53 +1126,123 @@ Tres comprobaciones, de la más directa a la más visible:
     docker compose -f srcs/docker-compose.yml exec wordpress ls -l /var/www/wordpress/granjero.txt
 
     # Lo sirve NGINX en el navegador, porque está en la raíz del sitio.
-    curl -k https://aitorres.42.fr/granjero.txt
+    curl -ks https://aitorres.42.fr/granjero.txt
 
 El `-k` de curl acepta el certificado autofirmado. En el navegador hay que pasar
 la advertencia de seguridad y se verá el texto `granjero busca esposa`. Que
 aparezca en la web es la prueba de que el archivo está en el volumen y no en una
 carpeta suelta del contenedor.
 
-#### 5. Bajarlo de vuelta
+Si el archivo se creó desde PowerShell, está en UTF-16 y hay que convertirlo para
+leerlo en la terminal:
 
-    # Descarga el archivo del volumen al escritorio con otro nombre.
-    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/granjero.txt -o ~/Escritorio/granjero_bajado.txt
+    # Convierte de UTF-16LE a UTF-8 solo si el archivo viene de Windows.
+    curl -ks https://aitorres.42.fr/granjero.txt | iconv -f UTF-16LE -t UTF-8
 
-    # Compara original y copia: sin salida significa que son idénticos.
-    diff ~/Escritorio/granjero.txt ~/Escritorio/granjero_bajado.txt && echo "IDA Y VUELTA OK"
+El listado por FTP sirve para ver el volumen entero de un vistazo:
 
-#### 6. Prueba de ida y vuelta con dos nombres
+    # Lista la raíz del volumen; granjero.txt debe salir con uid 1000 y 48 bytes.
+    make ftp_ls
 
-Para dejar constancia de que la comunicación funciona en los dos sentidos, se
-usa un archivo que sube y otro que baja, con nombres distintos:
+#### 5. Bajar: del volumen a la VM con make
 
-    # Crea el archivo que viaja hacia la VM.
-    printf 'cuando tu vas, yo vengo de alla\n' > ~/Escritorio/cuando_tu_vas.txt
+    # Baja wp-cron.php del volumen al directorio actual, que es la raíz del repo.
+    make ftp_down FILE=wp-cron.php
 
-    # Súbelo al volumen de WordPress.
-    curl --user ftpuser:CONTRASEÑA_FTP -T ~/Escritorio/cuando_tu_vas.txt ftp://127.0.0.1/cuando_tu_vas.txt
+Termina con `226 Transfer complete` y los 5617 bytes al `100%`. Ojo: `ftp_down`
+guarda en el directorio desde el que lanzas make, así que el archivo cae en
+`~/Inception`, dentro del repo. Conviene borrarlo al terminar para no ensuciar
+`git status`.
 
-    # Bájalo del volumen con el nombre de vuelta.
-    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/cuando_tu_vas.txt -o ~/Escritorio/yo_vengo_de_alla.txt
+#### 6. Bajar: de la VM al escritorio con scp
 
-    # Confirma que el contenido que baja es el que subió.
-    diff ~/Escritorio/cuando_tu_vas.txt ~/Escritorio/yo_vengo_de_alla.txt && echo "COMUNICACION OK"
+En el anfitrión. El origen es `~/Inception`, no el home, por lo del paso
+anterior; el punto final es el directorio actual, que es el escritorio.
 
-El archivo se puede dejar dentro del volumen: quedará accesible en
-`https://aitorres.42.fr/cuando_tu_vas.txt` y desaparecerá solo cuando se borre
-por FTP o con `make reset`.
+    # Trae el archivo de la VM al escritorio del anfitrión.
+    scp -P 2222 aitorres@127.0.0.1:~/Inception/wp-cron.php .
 
-#### 7. Limpiar
+En Windows, además, se comprueba el tamaño:
 
-    # Borra los archivos de prueba del volumen por FTP.
-    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/ -Q 'DELE granjero.txt'
-    curl --user ftpuser:CONTRASEÑA_FTP ftp://127.0.0.1/ -Q 'DELE cuando_tu_vas.txt'
+    # El Length debe marcar 5617, el mismo que dio el SIZE del FTP.
+    Get-Item .\wp-cron.php | Select-Object Name, Length
 
-    # Borra las copias locales del escritorio.
-    rm -f ~/Escritorio/granjero.txt ~/Escritorio/granjero_bajado.txt ~/Escritorio/cuando_tu_vas.txt ~/Escritorio/yo_vengo_de_alla.txt
+#### 7. Certificar que el archivo no se corrompió
+
+Un hash es una huella del contenido: si dos copias dan el mismo valor, son
+idénticas byte a byte. Se compara el original del volumen con la copia que
+acabó en el escritorio.
+
+En la VM:
+
+    # Huella del archivo dentro del contenedor.
+    docker compose -f srcs/docker-compose.yml exec ftp sha256sum /var/www/wordpress/wp-cron.php
+
+En el anfitrión Linux:
+
+    # Huella de la copia local; debe coincidir con la anterior.
+    sha256sum ~/Desktop/wp-cron.php
+
+En Windows:
+
+    # Get-FileHash usa SHA256 por defecto.
+    Get-FileHash .\wp-cron.php -Algorithm SHA256
+
+Las dos líneas tienen que mostrar el mismo hash.
+
+#### 8. Limpiar
+
+    # Borra el archivo de prueba del volumen por FTP.
+    make ftp_dele FILE=granjero.txt
+
+    # Borra la copia que quedó dentro del repo.
+    rm -f ~/Inception/wp-cron.php
 
     # Confirma que el volumen queda limpio: debe responder No such file or directory.
     docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
+
+`ftp_dele` solo puede borrar archivos de `ftpuser` (uid 1000), como
+`granjero.txt`. Los de WordPress son del uid 33 y el `DELE` sobre ellos responde
+`550 Delete operation failed`, que es el comportamiento correcto y demuestra que
+el usuario FTP no tiene permiso sobre el núcleo del sitio.
+
+#### Alternativa: todo desde la VM con curl
+
+Si ya estás dentro de la VM, el tramo de `scp` sobra y se puede hacer todo con
+`curl`, que es lo que los targets de make ejecutan por debajo:
+
+    # Sube un archivo del home al volumen.
+    curl -v --user 'ftpuser:CONTRASEÑA_FTP' -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
+
+    # Baja un archivo del volumen al home.
+    curl -v --user 'ftpuser:CONTRASEÑA_FTP' ftp://127.0.0.1/wp-login.php -o ~/wp-login.php
+
+    # Lista la raíz del volumen.
+    curl -s --user 'ftpuser:CONTRASEÑA_FTP' ftp://127.0.0.1/
+
+    # Borra un archivo del volumen con el comando DELE.
+    curl -v --user 'ftpuser:CONTRASEÑA_FTP' ftp://127.0.0.1/ -Q 'DELE granjero.txt'
+
+Sustituye `CONTRASEÑA_FTP` por el valor de `FTP_PASSWORD` de `srcs/.env`. Si
+prefieres interfaz gráfica, FileZilla sirve igual: host `127.0.0.1`, puerto `21`,
+usuario y contraseña del `.env`, y modo pasivo.
+
+#### Si algún día se abre el FTP al anfitrión
+
+El contenedor publica los puertos en la VM, pero desde el anfitrión hay que
+atravesar la NAT de VirtualBox. En la configuración de la VM, en Red, Avanzado,
+Reenvío de puertos, se añaden reglas TCP del host al invitado: host `21` hacia
+invitado `21`, y host `21000` hacia invitado `21000`, y así hasta `21010`. Si la
+versión de VirtualBox acepta rangos en el campo del puerto invitado, basta una
+regla para `21000-21010`. Con esas reglas y conectando a `127.0.0.1`,
+`pasv_address=127.0.0.1` es justo el valor correcto, porque el cliente abre el
+canal de datos contra `127.0.0.1:2100x` del anfitrión y la NAT lo lleva al
+invitado.
+
+Si en lugar de NAT se usa adaptador puente y se conecta desde otra máquina, hay
+que definir `FTP_PASV_ADDRESS` con la IP de la VM en `srcs/.env` y recrear el
+contenedor.
+
 
 
 PRUEBA PROPIA
@@ -1162,6 +1255,7 @@ ENVIAR UN ARCHIVO:
 
   Paso 2 — Copiar el archivo <!-- SHELL42%: -->
     scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
+    Windows: scp -P 2222 C:\Users\aitor\Desktop\granjero.txt aitorres@127.0.0.1:~/
     <!-- metes contraseña user aitorres -->
 
   Paso 3 - Subir el archivo al volumen por FTP (VM)
@@ -1185,23 +1279,21 @@ RECIBIR/DESCARGAR UN ARCHIVO
     docker compose -f srcs/docker-compose.yml exec ftp sha256sum /var/www/wordpress/wp-login.php
 
 
+PRUEBA PROPIA con make:
+Enviar:
+  <!-- EN PC -->
+  scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
+  <!-- EN VM -->
+   make ftp_env FILE=~/granjero.txt
 
+Recibir:
+  <!-- EN VM -->
+  make ftp_down FILE=wp-cron.php
+  <!-- EN PC -->
+  scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
 
+Lo que ahcemos es con make descargar de wordpress o cargar y con scp de la VM a nuestro equipo
 
-
-
-
-Enviar por la powershell
-scp -P 2222 .\granjero.txt aitorres@127.0.0.1:~/
-  <!-- La -P va en mayúscula en scp; en ssh el puerto es -p minúscula. Si te pide contraseña, es la de aitorres en la VM. -->
-  <!-- PS C:\Users\aitor\Desktop> scp -P 2222 .\granjero.txt aitorres@127.0.0.1:~/
-    aitorres@127.0.0.1's password:
-    granjero.txt                                                                                                               100%   48    23.4KB/s   00:00
-  PS C:\Users\aitor\Desktop> -->
-  3 - En la VM, ejecuta:
-    curl -v --user ftpuser:test-ftp-123 -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
-  <!-- 150 Ok to send data y 226 Transfer complete. Esos dos códigos son la prueba de que la transferencia se completó; -->
-  
 
 
 

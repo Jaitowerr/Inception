@@ -946,15 +946,14 @@ Cambio — srcs/docker-compose.yml, en el servicio static
 make re
 curl -I http://127.0.0.1:4444 debe dar 200 OK
 WINDOWS PWER SHELL
-& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 delete "static"
-& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 "static,tcp,127.0.0.1,4444,,4444"
+  & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 delete "static"
+  & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 LINUX
 VBoxManage controlvm Inception natpf1 delete static
 VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
 
 
-## cmabiar puerto de static por ejemplo del 80 al 44
 
 
 

@@ -20,7 +20,6 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--text);
     background: linear-gradient(180deg, var(--bg1), var(--bg2));
-    background-attachment: fixed;
     overflow-x: hidden;
     line-height: 1.6;
   }
@@ -50,8 +49,9 @@
   #depth b { color: var(--accent); font-size: 1rem; display: block; }
 
   /* estrellas */
-  .stars, .stars::before, .stars::after {
-    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  /* estrellas: una sola capa fija y sin animación, para no repintar la pantalla */
+  .stars {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background-image:
       radial-gradient(1px 1px at 20% 30%, #fff9, transparent),
       radial-gradient(1px 1px at 70% 20%, #fff7, transparent),
@@ -60,11 +60,7 @@
       radial-gradient(1px 1px at 10% 70%, #fff7, transparent),
       radial-gradient(2px 2px at 55% 45%, #fff5, transparent);
     background-size: 600px 600px;
-    animation: drift 80s linear infinite;
   }
-  .stars::before { background-size: 380px 380px; animation-duration: 55s; opacity: .7; }
-  .stars::after  { background-size: 900px 900px; animation-duration: 120s; opacity: .5; }
-  @keyframes drift { to { background-position: 0 -1200px; } }
 
   section {
     min-height: 100vh; display: flex; flex-direction: column;
@@ -76,8 +72,8 @@
     font-size: clamp(3rem, 12vw, 9rem); font-weight: 900; letter-spacing: .08em;
     text-transform: uppercase; line-height: 1;
     background: linear-gradient(90deg, #fff, var(--accent), #fff);
-    background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
-    color: transparent; animation: shine 6s linear infinite;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
     transform: translateY(calc(var(--p) * -300px)); 
   }
   @keyframes shine { to { background-position: 200% center; } }
@@ -123,7 +119,7 @@
   /* TOTEM */
   .totem { cursor: pointer; width: 150px; height: 190px; margin-bottom: 30px; }
   .totem svg { width: 100%; height: 100%; overflow: visible; }
-  .totem .top { transform-origin: 50% 90%; animation: spin 1.2s linear infinite, wobble 6s ease-in-out infinite; }
+  .totem .top { transform-origin: 50% 90%; animation: wobble 6s ease-in-out infinite; }
   .totem.fallen .top { animation: fall 1s ease-in forwards; }
   @keyframes wobble { 50% { transform: rotate(5deg); } }
   @keyframes spin { to { filter: hue-rotate(40deg); } }
@@ -181,8 +177,8 @@
     <div class="nest"><div><div><div><div></div></div></div></div></div>
     <span class="tag">Nivel 3</span>
     <h2>El contenedor NGINX</h2>
-    <p>Un sueño dentro de otro sueño. Esta página la sirve NGINX desde su propio contenedor, con TLS y todo.</p>
-    <code>listen 443 ssl;</code>
+    <p>Un sueño dentro de otro sueño. Esta página la sirve NGINX desde el contenedor del sitio estático, por HTTP.</p>
+    <code>listen 80;</code>
   </div>
 </section>
 
@@ -191,7 +187,7 @@
     <span class="tag">Limbo</span>
     <h2>Tú, leyendo esto</h2>
     <p>Has llegado tan hondo que ya no recuerdas si empezaste con un <i>Dockerfile</i> o con un <i>docker-compose.yml</i>.</p>
-    <code>sleep infinity</code>
+    <code>docker compose down</code>
   </div>
 </section>
 
@@ -227,8 +223,12 @@
     root.style.setProperty('--hue', (230 + p * 120).toFixed(1));
     lvl.textContent = levels[Math.min(levels.length - 1, Math.round(p * (levels.length - 1)))];
   }
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
+  // Agrupa los eventos de scroll en un frame: sin esto el navegador recalcula estilos en cada píxel.
+  var pending = false;
+  function onFrame() { pending = false; onScroll(); }
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(onFrame); } }
+  addEventListener('scroll', schedule, { passive: true });
+  addEventListener('resize', schedule);
   onScroll();
 
   // aparición de las tarjetas

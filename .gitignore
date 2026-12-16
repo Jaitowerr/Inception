@@ -1,9 +1,5 @@
 find . -name "*:Zone.Identifier" -type f -deletedebian-13.8.0-amd64-netinst.iso
 debian.zip
 debian-13.8.0-amd64-netinst.isoç
-.clave_token.md
 .env
-CLAVES_Inception_PRIVADO claude.pdf
-CLAVES_INCEPTION.md
-README(7).md
-README_es_claude.md
+.CLAVES_DE_INCEPTION.md

@@ -68,7 +68,7 @@ static_off:
 # Enciende solo el FTP; se usa cuando vas a mover archivos a mano.
 ftp_on:
 	docker compose -f srcs/docker-compose.yml up -d ftp
-	@echo "FTP: ftp://127.0.0.1 (usuario y contraseña en srcs/.env)
+	@echo "FTP: ftp://127.0.0.1 (usuario y contraseña en srcs/.env)"
 
 # Apaga solo el FTP; el volumen de WordPress queda intacto porque solo se desmonta del contenedor.
 ftp_off:

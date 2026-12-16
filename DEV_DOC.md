@@ -22,8 +22,10 @@ Bonus services:
 - **ftp**: vsftpd server that gives read and write access to the WordPress
   volume over FTP, with the control channel on 21 and the passive data channel in the
   range 21000-21010.
+- **adminer**: browser-based MariaDB client, published on port 8081.
+- **backup**: scheduled MariaDB dumps stored in the `backup_data` volume.
 
-The five services share the dedicated Docker network `inception_net`. They
+All seven services share the dedicated Docker network `inception_net`. They
 discover each other by service name. `network: host` and `links` are not used.
 
 ## Structure
@@ -36,6 +38,8 @@ discover each other by service name. `network: host` and `links` are not used.
 - `srcs/requirements/nginx/`: Dockerfile, TLS/NGINX configuration and certificate.
 - `srcs/requirements/static/`: Dockerfile, `static.conf` and `index.html` of the static site.
 - `srcs/requirements/ftp/`: Dockerfile, `vsftpd.conf` and `entrypoint.sh` of the FTP server.
+- `srcs/requirements/adminer/`: Dockerfile for the web database client.
+- `srcs/requirements/backup/`: Dockerfile, cron schedule and backup scripts.
 
 ## Local configuration
 
@@ -57,6 +61,7 @@ FTP service variables:
 - `FTP_PASSWORD`: that user's password. Required.
 - `FTP_PASV_ADDRESS`: address the server announces for the passive data
   channel. Optional; if missing, `127.0.0.1` is used.
+- `BACKUP_RETENTION_DAYS`: number of days to keep backups. Optional; defaults to `7`.
 
 Required variables are declared in the compose file with `:?`, so that if one is
 missing the startup stops with a clear message instead of bringing up a
@@ -73,11 +78,12 @@ From the root of the repository:
 - `make down`: removes containers and network; keeps the volumes.
 - `make re`: removes containers and network, rebuilds the images and starts
   the services again.
-- `make reset`: also removes the volumes and their data. Afterwards, you have to
-  start again with `make up`.
+- `make reset`: removes the MariaDB and WordPress data volumes but keeps
+  `backup_data`. Afterwards, start again with `make up`.
 - `make help`: shows the list of available targets.
 
-**Warning:** `make reset` deletes the persistent data of MariaDB and WordPress.
+**Warning:** `make reset` permanently deletes the persistent data of MariaDB and
+WordPress. Backups in `backup_data` are preserved.
 
 To work with just one bonus service, without touching the rest:
 
@@ -91,7 +97,8 @@ To work with just one bonus service, without touching the rest:
 
 The named volumes `mariadb_data` and `wordpress_data` preserve,
 respectively, the database and the WordPress files when the containers are
-removed. The project uses the VM's Docker storage; the path configured for
+removed. `backup_data` stores database dumps separately and survives `make reset`.
+The project uses the VM's Docker storage; the path configured for
 `data-root` is `/home/aitorres/data/docker`.
 
 `wordpress_data` is not used by a single service:
@@ -113,6 +120,7 @@ on the host:
 
 - `443`: NGINX, the site's HTTPS entry.
 - `8080`: bonus static site, towards port 80 of its container.
+- `8081`: bonus Adminer interface.
 - `21`: FTP control channel.
 - `21000-21010`: FTP data channel in passive mode.
 
@@ -138,8 +146,8 @@ The static site uses no TLS: it is served over HTTP at `http://127.0.0.1:8080`.
 ## Verification
 
 1. Run `make`.
-2. Run `make ps` and confirm that the five services are in `Up` state:
-   `mariadb`, `wordpress`, `nginx`, `static` and `ftp`.
+2. Run `make ps` and confirm that all seven services are in `Up` state:
+   `mariadb`, `wordpress`, `nginx`, `static`, `ftp`, `adminer` and `backup`.
 3. Open `https://aitorres.42.fr` and verify that WordPress loads.
 4. Log in at `/wp-admin` with a local WordPress account.
 5. Open `http://127.0.0.1:8080` and verify that the static site responds.
@@ -276,8 +284,8 @@ image.
 ### Volume
 
 `backup_data` is mounted at `/backups` and is independent of `mariadb_data` on
-purpose: `make reset` runs `down -v` and deletes the project's volumes, and backups
-stored inside MariaDB's volume would disappear with it.
+purpose: `make reset` removes only the MariaDB and WordPress volumes while
+preserving `backup_data`, so the backups remain available for restoration.
 
 ### Verification
 

@@ -34,8 +34,9 @@
 7. [Bonus](#7-bonus)
 8. [Problems we ran into](#8-problems-we-ran-into)
 9. [Resources and AI usage](#9-resources-and-ai-usage)
+10. [FTP end-to-end transfer test](#10-ftp-end-to-end-transfer-test)
 
-Additional documentation: [`USER_DOC.md`](USER_DOC.md) (for people who use the site) and [`DEV_DOC.md`](DEV_DOC.md) (for people who maintain it).
+Additional documentation: [`USER_DOC_EN.md`](USER_DOC_EN.md) and [`USER_DOC_es.md`](USER_DOC_es.md) (user guides), plus [`DEV_DOC.md`](DEV_DOC.md) and [`DEV_DOC_es.md`](DEV_DOC_es.md) (developer guides).
 
 ---
 
@@ -73,16 +74,22 @@ Everything is self-made except the base image:
 .
 ├── Makefile
 ├── README.md
-├── USER_DOC.md
+├── README_es.md
+├── USER_DOC_EN.md
+├── USER_DOC_es.md
 ├── DEV_DOC.md
+├── DEV_DOC_es.md
 └── srcs/
     ├── .env                      (local, not in Git)
     ├── docker-compose.yml
     └── requirements/
-        ├── mariadb/    Dockerfile · conf/60-override.cnf · tools/init-mariadb.sh
-        ├── wordpress/  Dockerfile · conf/www.conf · tools/init-wordpress.sh
-        ├── nginx/      Dockerfile · conf/inception.conf
-        └── bonus/      static · ftp · adminer · backup
+        ├── adminer/    Dockerfile
+        ├── backup/     Dockerfile · conf/ · tools/
+        ├── ftp/        Dockerfile · conf/
+        ├── mariadb/    Dockerfile · conf/ · tools/
+        ├── nginx/      Dockerfile · conf/
+        ├── static/     Dockerfile · conf/
+        └── wordpress/  Dockerfile · conf/ · tools/
 ```
 
 ---
@@ -236,7 +243,7 @@ From the root of the repository:
 make
 ```
 
-It builds the three images, creates the network and the volumes and starts everything. Check that the three containers are `Up`:
+It builds all seven images, creates the network and volumes, and starts all seven services (the three mandatory services and four bonus services). Check them with:
 
 ```bash
 make ps
@@ -262,7 +269,7 @@ The admin panel is at `https://aitorres.42.fr/wp-admin`.
 | `make re` | `down` + rebuild and start. Keeps the data |
 | `make ps` | Container status |
 | `make logs` | Live logs |
-| `make reset` | Like `down` but **also deletes the volumes**: the DB and the WordPress files are lost |
+| `make reset` | Removes the MariaDB and WordPress data volumes but keeps `backup_data` |
 | `make help` | List of commands |
 
 ---
@@ -320,7 +327,7 @@ Each service is defined with:
 - `volumes:` and `networks:`.
 - `depends_on:` for the startup order: MariaDB, then WordPress, then NGINX. Note that it only orders the start, it does not wait for the service to be ready; the scripts take care of waiting.
 
-Only NGINX has `ports: "443:443"`. Compose adds the project name (`srcs`) as a prefix, so resources show up in Docker as `srcs_inception_net`, `srcs_mariadb_data`, `srcs_wordpress_data`, etc.
+Among the mandatory services, only NGINX publishes a port (`443:443`). Bonus services also publish their documented ports. Compose adds the project name (`srcs`) as a prefix, so resources show up in Docker as `srcs_inception_net`, `srcs_mariadb_data`, `srcs_wordpress_data`, etc.
 
 Credentials travel like this: Compose reads `srcs/.env`, substitutes each `${VARIABLE}` and passes it to the container as an environment variable; the script reads it and uses it. The Dockerfiles never see `.env`, which is why there are no passwords inside the images.
 
@@ -414,7 +421,7 @@ make adminer_off
 
 A container with `cron` and `mariadb-client` that dumps the database every day at 03:00 and stores it compressed (`.sql.gz`) in its **own volume**, `backup_data`.
 
-Why a separate volume? Because `make reset` deletes the project's volumes: if the copies were inside the MariaDB volume, they would disappear with it. This way they survive and can be used to restore. Copies older than `BACKUP_RETENTION_DAYS` days (7 by default) are deleted automatically.
+Why a separate volume? It keeps backups independent of the database data. `make reset` removes the MariaDB and WordPress volumes but deliberately preserves `backup_data`, so backups can be used to restore the site. Copies older than `BACKUP_RETENTION_DAYS` days (7 by default) are deleted automatically.
 
 Technical detail: `cron` does not inherit the container's environment variables, so `entrypoint.sh` writes the credentials to `/etc/backup.env` (permissions `0600`) and the scheduled task loads it.
 
@@ -467,25 +474,21 @@ Restoring drops and recreates the dump's tables; it does not merge data.
 I used an AI assistant to understand Docker concepts, review the Dockerfiles and scripts against the subject, debug errors (PHP-FPM comments, FTP passive mode, container restarts) and organize this documentation. I wrote, tested and understood all the code myself in the VM before including it.
 
 
-<br><br><br><br><br><br><br><br><br><br><br>
-
-
-
-# FTP (bonus)
+## 10. FTP end-to-end transfer test
 
 The bonus adds an FTP server in its own container so you can upload and download
 files from the WordPress volume without logging into the machine. It is the
-fifth service of the project and the only one that writes to `wordpress_data`
+one of the four bonus services and the only one that writes to `wordpress_data`
 from outside WordPress.
 
-#### What it does and why
+### What it does and why
 
 FTP is the convenient way to move files by hand: upload an image, drop a
 `.txt`, download a copy of a site file. The key is that the FTP root **is** the
 WordPress root, so what you upload appears on the site and what is on the site
 you can download. There is no separate folder that then has to be copied by hand.
 
-#### How it is built
+### How it is built
 
 - `srcs/requirements/ftp/Dockerfile`: image `ftp:1.0` on Debian Bookworm with
   `vsftpd` installed. It creates `/var/run/vsftpd/empty`, the empty directory
@@ -502,7 +505,7 @@ you can download. There is no separate folder that then has to be copied by hand
   ports, mounts `wordpress_data` read-write, depends on `wordpress`
   and uses `restart: always`.
 
-#### Ports and passive mode
+### Ports and passive mode
 
 FTP uses two connections: a control one on port 21 and a data one. In
 passive mode the server opens a high port and tells the client which one to
@@ -518,7 +521,7 @@ value and `entrypoint.sh` rewrites it at startup if `FTP_PASV_ADDRESS` exists.
 With that, the same image works for local testing and for connecting from
 outside without rebuilding anything.
 
-#### Credentials
+### Credentials
 
 The credentials live in `srcs/.env`, next to the compose file:
 
@@ -531,7 +534,7 @@ If either required variable is missing, the container does not start and the ent
 with a clear message. The passwords do not appear in the Dockerfile, the
 compose file or the image.
 
-#### Where files end up
+### Where files end up
 
 The container mounts the `wordpress_data` volume at `/var/www/wordpress`, which is
 also the FTP user's home and jail. A file uploaded over FTP ends up in the
@@ -544,7 +547,7 @@ Files that were already in the volume belong to `www-data:www-data` with
 `775` permissions. Those uploaded by FTP end up as `ftpuser:ftpuser` with `644`
 permissions, because `local_umask=022`. WordPress can read them but not rewrite them.
 
-#### Start and check
+### Start and check
 
 From the root of the repository:
 
@@ -556,7 +559,7 @@ The `srcs-ftp-1` container must show as `Up` with 21 and the range
 works: vsftpd logs through syslog and the container has no syslog daemon, so
 the real test is connecting, not looking at the logs.
 
-### TEST
+### Transfer walkthrough
 
 This test moves a real file from the host machine's desktop
 to the WordPress volume, checks that it is inside and downloads it again.
@@ -627,7 +630,7 @@ the remote name comes out on its own, because the recipe keeps the `notdir`.
     # Upload to the volume the file that just arrived in the home.
     make ftp_env FILE=~/granjero.txt
 
-It ends with `226 Transfer complete` and the 48 bytes at `100%`.
+It ends with `226 Transfer complete` and confirms the file was uploaded.
 
 #### 4. Check that it is inside
 
@@ -653,7 +656,7 @@ read it in the terminal:
 
 The FTP listing lets you see the whole volume at a glance:
 
-    # List the volume root; granjero.txt must show with uid 1000 and 48 bytes.
+    # List the volume root; granjero.txt must show with uid 1000.
     make ftp_ls
 
 #### 5. Download: from the volume to the VM with make
@@ -757,51 +760,3 @@ container.
 
 
 
-OWN TEST
-
-SENDING A FILE:
-  Step 1 — Create the file on the Ubuntu desktop (42 host)
-  <!-- SHELL42%: -->
-    printf 'granjero busca esposa\n' > ~/Desktop/granjero.txt
-    ls -l ~/Desktop/granjero.txt && cat ~/Desktop/granjero.txt
-
-  Step 2 — Copy the file <!-- SHELL42%: -->
-    scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
-    Windows: scp -P 2222 C:\Users\aitor\Desktop\granjero.txt aitorres@127.0.0.1:~/
-    <!-- enter the password of user aitorres -->
-
-  Step 3 - Upload the file to the volume over FTP (VM)
-  <!-- On the VM -->
-    curl -v --user ftpuser:test-ftp-123 -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
-
-  Step 4 — Check that it is inside the volume <!-- On the VM -->
-    docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
-    curl -ks https://aitorres.42.fr/granjero.txt | iconv -f UTF-16LE -t UTF-8
-
-RECEIVING/DOWNLOADING A FILE
-
-  Step 1 - DOWNLOAD A FILE <!-- On the VM -->
-    curl -v --user ftpuser:test-ftp-123 ftp://127.0.0.1/wp-login.php -o ~/wp-login.php
-
-  Step 2 — Bring it from the VM to the PC <!-- SHELL42%: -->
-    scp -P 2222 aitorres@127.0.0.1:~/wp-login.php .
-
-  Step 3 - If you want to certify it
-    sha256sum ~/wp-login.php
-    docker compose -f srcs/docker-compose.yml exec ftp sha256sum /var/www/wordpress/wp-login.php
-
-
-OWN TEST with make:
-Send:
-  <!-- ON PC -->
-  scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
-  <!-- ON VM -->
-   make ftp_env FILE=~/granjero.txt
-
-Receive:
-  <!-- ON VM -->
-  make ftp_down FILE=wp-cron.php
-  <!-- ON PC -->
-  scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
-
-What we do is use make to download from WordPress or upload to it, and scp to go from the VM to our machine.

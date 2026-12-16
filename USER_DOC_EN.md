@@ -14,6 +14,8 @@ Bonus services:
   It uses neither WordPress nor a database: it always returns the same page.
 - **ftp**: FTP server that gives read and write access to the WordPress
   files, to upload and download files without logging into the machine.
+- **adminer**: browser-based database management at port 8081.
+- **backup**: scheduled MariaDB backups, stored in the `backup_data` volume.
 
 ## Starting and stopping
 
@@ -22,11 +24,12 @@ From the root of the repository:
 - `make`: builds the images and starts the project.
 - `make down`: stops and removes the containers; the data is kept.
 - `make re`: restarts the project, rebuilding the images.
-- `make reset`: also removes the volumes and their data. Afterwards, you have to
-  start again with `make up`.
+- `make reset`: removes the MariaDB and WordPress data volumes but keeps
+  `backup_data`. Afterwards, start again with `make up`.
 - `make help`: shows the list of available targets.
 
-**Warning:** `make reset` deletes the persistent data of MariaDB and WordPress.
+**Warning:** `make reset` permanently deletes the persistent data of MariaDB and
+WordPress. Backups in `backup_data` are preserved.
 
 ## Access
 
@@ -114,8 +117,8 @@ an address the client can reach.
 
 ## Checking that everything works
 
-- `make ps`: the five containers must show as `Up`: `mariadb`,
-  `wordpress`, `nginx`, `static` and `ftp`.
+- `make ps`: all seven containers must show as `Up`: `mariadb`, `wordpress`,
+  `nginx`, `static`, `ftp`, `adminer` and `backup`.
 - `make logs`: shows the services' logs in real time.
 - `https://aitorres.42.fr` must load the site without going back to the installer.
 - `http://127.0.0.1:8080` must show the bonus static site.

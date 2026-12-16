@@ -14,6 +14,8 @@ Servicios del bonus:
   No usa WordPress ni base de datos: devuelve siempre la misma página.
 - **ftp**: servidor FTP que da acceso de lectura y escritura a los archivos de
   WordPress, para subir y bajar archivos sin entrar en la máquina.
+- **adminer**: gestión de la base de datos desde el navegador en el puerto 8081.
+- **backup**: copias programadas de MariaDB, guardadas en el volumen `backup_data`.
 
 ## Arrancar y parar
 
@@ -22,11 +24,12 @@ Desde la raíz del repositorio:
 - `make`: construye las imágenes y arranca el proyecto.
 - `make down`: para y elimina los contenedores; los datos se conservan.
 - `make re`: reinicia el proyecto reconstruyendo las imágenes.
-- `make reset`: elimina también los volúmenes y sus datos. Después, hay que
-  arrancar de nuevo con `make up`.
+- `make reset`: elimina los volúmenes de MariaDB y WordPress, pero conserva
+  `backup_data`. Después, arranca de nuevo con `make up`.
 - `make help`: muestra la lista de targets disponibles.
 
-**Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.
+**Atención:** `make reset` borra permanentemente los datos persistentes de MariaDB
+y WordPress. Las copias del volumen `backup_data` se conservan.
 
 ## Acceso
 
@@ -114,8 +117,8 @@ una dirección que el cliente pueda alcanzar.
 
 ## Comprobar que todo funciona
 
-- `make ps`: los cinco contenedores deben aparecer en estado `Up`: `mariadb`,
-  `wordpress`, `nginx`, `static` y `ftp`.
+- `make ps`: los siete contenedores deben aparecer en estado `Up`: `mariadb`,
+  `wordpress`, `nginx`, `static`, `ftp`, `adminer` y `backup`.
 - `make logs`: muestra los registros de los servicios en tiempo real.
 - `https://aitorres.42.fr` debe cargar el sitio sin volver al instalador.
 - `http://127.0.0.1:8080` debe mostrar el sitio estático del bonus.

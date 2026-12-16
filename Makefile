@@ -5,7 +5,7 @@
 
 
 NAME = inception
-COMPOSE = docker compose -f srcs/docker-compose.yml
+COMPOSE = docker compose -p srcs -f srcs/docker-compose.yml
 
 define INTRO
 @printf '\033[1;33m\n'
@@ -45,22 +45,23 @@ logs:
 
 reset:
 	$(INTRO)
-	$(COMPOSE) down -v
+	$(COMPOSE) down
+	@set -e; for volume in $$(docker volume ls -q --filter label=com.docker.compose.project=srcs --filter label=com.docker.compose.volume=mariadb_data) $$(docker volume ls -q --filter label=com.docker.compose.project=srcs --filter label=com.docker.compose.volume=wordpress_data); do docker volume rm "$$volume"; done
 
 static_on:
-	docker compose -f srcs/docker-compose.yml up -d static
+	$(COMPOSE) up -d static
 	@echo "Static site: http://127.0.0.1:8080"
 
 static_off:
-	docker compose -f srcs/docker-compose.yml stop static
+	$(COMPOSE) stop static
 	@echo "Static site stopped"
 
 ftp_on:
-	docker compose -f srcs/docker-compose.yml up -d ftp
+	$(COMPOSE) up -d ftp
 	@echo "FTP: ftp://127.0.0.1 (username and password in srcs/.env)"
 
 ftp_off:
-	docker compose -f srcs/docker-compose.yml stop ftp
+	$(COMPOSE) stop ftp
 	@echo "FTP stopped"
 	
 ENV_FILE = srcs/.env
@@ -116,7 +117,7 @@ backup_restore:
 
 backup_clean:
 	$(INTRO)
-	docker compose -f srcs/docker-compose.yml exec backup sh -c 'rm -f /backups/*.sql.gz'
+	$(COMPOSE) exec backup sh -c 'rm -f /backups/*.sql.gz'
 	@echo "Backups removed; the backup_data volume remains mounted"
 
 
@@ -131,7 +132,7 @@ help:
 	@printf '  \033[1mre\033[0m      		down + up --build: rebuilds and restarts the project.\n'
 	@printf '  \033[1mps\033[0m      		Shows the status of the containers.\n'
 	@printf '  \033[1mlogs\033[0m    		Follows the logs for all services.\n'
-	@printf '  \033[1mreset\033[0m   		down -v: also removes volumes and their data. Then run make up.\n'
+	@printf '  \033[1mreset\033[0m   		Removes MariaDB and WordPress data while keeping backups. Then run make up.\n'
 	@printf '  \033[1mstatic_on\033[0m   	Starts the static site (bonus).\n'
 	@printf '  \033[1mstatic_off\033[0m   	Stops the static site (bonus).\n'
 	@printf '  \033[1mftp_on\033[0m   		Starts FTP (bonus).\n'

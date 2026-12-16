@@ -1,960 +1,473 @@
 *This project has been created as part of the 42 curriculum by aitorres.*
 
-## Descripción
+<div align="center">
 
-Inception es un proyecto de administración de sistemas centrado en Docker y servicios
-contenerizados. El objetivo es montar una infraestructura pequeña y segura usando
-Docker Compose, con cada servicio requerido ejecutándose en su propio contenedor.
+```
+██╗███╗   ██╗ ██████╗███████╗██████╗ ████████╗██╗ ██████╗ ███╗   ██╗
+██║████╗  ██║██╔════╝██╔════╝██╔══██╗╚══██╔══╝██║██╔═══██╗████╗  ██║
+██║██╔██╗ ██║██║     █████╗  ██████╔╝   ██║   ██║██║   ██║██╔██╗ ██║
+██║██║╚██╗██║██║     ██╔══╝  ██╔═══╝    ██║   ██║██║   ██║██║╚██╗██║
+██║██║ ╚████║╚██████╗███████╗██║        ██║   ██║╚██████╔╝██║ ╚████║
+╚═╝╚═╝  ╚═══╝ ╚═════╝╚══════╝╚═╝        ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+   Un sueño dentro de un contenedor, dentro de una VM · aitorres
+```
 
-La pila obligatoria se compone de:
-- NGINX, que actúa como único punto de entrada y sirve el sitio por TLS en el puerto 443.
-- WordPress con PHP-FPM.
-- MariaDB, usada por WordPress.
-- Una red Docker dedicada para la comunicación entre servicios.
-- Dos named volumes de Docker: uno para la base de datos y otro para los archivos de WordPress,
-  con sus datos disponibles en `/home/aitorres/data` de la máquina anfitriona.
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Debian](https://img.shields.io/badge/Debian-bookworm-A81D33?logo=debian&logoColor=white)
+![NGINX](https://img.shields.io/badge/NGINX-TLS%201.2%2F1.3-009639?logo=nginx&logoColor=white)
+![WordPress](https://img.shields.io/badge/WordPress-PHP--FPM-21759B?logo=wordpress&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-003545?logo=mariadb&logoColor=white)
+![School](https://img.shields.io/badge/school-42-black?logo=42&logoColor=white)
 
-El proyecto se ejecuta dentro de una máquina virtual Debian en VirtualBox.
+</div>
 
-## Descripción del proyecto
+# Inception
 
-Docker empaqueta una aplicación y sus dependencias en contenedores. En este proyecto,
-cada servicio tiene su propio Dockerfile y su propio contenedor. Docker Compose define
-cómo funcionan juntos los servicios, la red, el almacenamiento persistente y la configuración.
+## Índice
 
-Toda la configuración del proyecto se guarda en `srcs/`, y el `Makefile` de la raíz
-construye y arranca la pila.
+1. [Descripción](#1-descripción)
+2. [Arquitectura](#2-arquitectura)
+3. [Decisiones de diseño](#3-decisiones-de-diseño)
+4. [Instrucciones](#4-instrucciones)
+5. [Los servicios por dentro](#5-los-servicios-por-dentro)
+6. [Docker Compose y Makefile](#6-docker-compose-y-makefile)
+7. [Bonus](#7-bonus)
+8. [Problemas que nos encontramos](#8-problemas-que-nos-encontramos)
+9. [Recursos y uso de IA](#9-recursos-y-uso-de-ia)
 
-### Decisiones de diseño principales
+Documentación adicional: [`USER_DOC.md`](USER_DOC.md) (para quien usa el sitio) y [`DEV_DOC.md`](DEV_DOC.md) (para quien lo mantiene).
 
-- **Máquina virtual vs Docker:** una máquina virtual ejecuta un sistema operativo
-  invitado completo. Los contenedores Docker comparten el kernel del host y aíslan
-  servicios individuales. Este proyecto usa una máquina virtual Debian como entorno
-  exigido y contenedores Docker para los servicios de la aplicación.
-- **Secrets vs environment variables:** las variables de entorno son útiles para
-  configuración no sensible. Las contraseñas y otros valores sensibles no deben
-  subirse a Git: se guardan en archivos locales excluidos del control de versiones.
-- **Docker network vs host network:** una red Docker dedicada permite que los
-  contenedores se comuniquen por nombre de servicio manteniendo su red aislada.
-  No se usa `network: host`.
-- **Docker volumes vs bind mounts:** los named volumes ofrecen almacenamiento
-  persistente gestionado por Docker. Los bind mounts mapean una ruta del host
-  directamente dentro del contenedor. La base de datos y los archivos de WordPress
-  usan named volumes, no bind mounts.
+---
 
-## Instrucciones
+## 1. Descripción
 
-### Requisitos previos
+Inception monta una infraestructura web pequeña con **Docker Compose** dentro de una **máquina virtual Debian**. Cada servicio va en su propio contenedor y cada imagen se construye con un Dockerfile escrito por mí: no se descarga ninguna imagen ya hecha de NGINX, WordPress o MariaDB, solo la base `debian:bookworm`.
 
-- Máquina virtual Debian en VirtualBox.
-- Docker Engine y soporte de Docker Compose.
-- `make` y Git.
-- Archivos locales de configuración y secretos, excluidos del control de versiones.
+El resultado es un WordPress funcionando en `https://aitorres.42.fr`, con su base de datos, su panel de administración y sus datos intactos aunque se borren los contenedores.
 
-### Configuración
+### Qué hay montado
 
-1. Clona el repositorio.
-2. Crea los archivos locales de entorno y secretos siguiendo los ejemplos documentados.
-3. El dominio del proyecto es `aitorres.42.fr`.
-4. Configura la máquina para que ese dominio resuelva a la dirección IP de la máquina virtual.
-5. Nunca subas contraseñas reales, archivos de secretos ni archivos `.env` con credenciales.
+| Servicio | Imagen | Qué hace | Puerto en el host |
+|---|---|---|---|
+| `nginx` | `nginx:1.0` | Único punto de entrada. HTTPS con TLS 1.2 y 1.3 | **443** |
+| `wordpress` | `wordpress:1.0` | WordPress ejecutado por PHP-FPM (sin NGINX dentro) | ninguno |
+| `mariadb` | `mariadb:1.0` | Base de datos de WordPress | ninguno |
+
+Y alrededor:
+
+- Una red Docker propia, `inception_net`.
+- Dos volúmenes nombrados: `mariadb_data` (la base de datos) y `wordpress_data` (los archivos del sitio). Sus datos quedan en `/home/aitorres/data`.
+- Dos usuarios en WordPress: administrador `nimda_wp` (el nombre no puede contener "admin") y un usuario normal `aitorres_wd`.
+- Todos los contenedores se reinician solos si caen.
+
+### Qué hay en el repositorio
+
+Todo es de elaboración propia salvo la imagen base:
+
+- Un Dockerfile por servicio, su configuración (`conf/`) y su script de arranque (`tools/`).
+- `srcs/docker-compose.yml`, que lo une todo.
+- Un `Makefile` en la raíz que envuelve a Compose.
+- Esta documentación.
+
+```
+.
+├── Makefile
+├── README.md
+├── USER_DOC.md
+├── DEV_DOC.md
+└── srcs/
+    ├── .env                      (local, no está en Git)
+    ├── docker-compose.yml
+    └── requirements/
+        ├── mariadb/    Dockerfile · conf/60-override.cnf · tools/init-mariadb.sh
+        ├── wordpress/  Dockerfile · conf/www.conf · tools/init-wordpress.sh
+        ├── nginx/      Dockerfile · conf/inception.conf
+        └── bonus/      static · ftp · adminer · backup
+```
+
+---
+
+## 2. Arquitectura
+
+```
+                    Navegador
+                        │  HTTPS :443
+                        ▼
+┌─────────────────── VM Debian ────────────────────────────┐
+│  ┌────────────── red inception_net ──────────────────┐   │
+│  │                                                   │   │
+│  │   nginx ──── FastCGI :9000 ────► wordpress        │   │
+│  │     │                               │             │   │
+│  │     │ (solo lectura)                │ :3306       │   │
+│  │     ▼                               ▼             │   │
+│  │  wordpress_data ◄──────────────  mariadb          │   │
+│  │                                     │             │   │
+│  │                                mariadb_data       │   │
+│  └───────────────────────────────────────────────────┘   │
+│  data-root de Docker: /home/aitorres/data/docker         │
+└──────────────────────────────────────────────────────────┘
+```
+
+Cómo viaja una petición:
+
+1. El navegador llega al 443, que solo publica NGINX. NGINX termina el TLS.
+2. Si piden un archivo estático (imagen, CSS, JS), NGINX lo lee directamente del volumen de WordPress.
+3. Si piden un `.php`, NGINX se lo pasa por FastCGI a `wordpress:9000`.
+4. PHP-FPM ejecuta WordPress, que consulta a `mariadb:3306`.
+5. La respuesta vuelve por el mismo camino.
+
+Los contenedores se encuentran por **nombre de servicio** gracias al DNS interno de la red Docker; no hay ninguna IP escrita en ningún archivo. MariaDB y PHP-FPM no publican puertos: solo se alcanzan desde dentro de la red.
+
+---
+
+## 3. Decisiones de diseño
+
+### Máquina virtual vs Docker
+
+| | Máquina virtual | Contenedor Docker |
+|---|---|---|
+| Qué aísla | Un sistema operativo completo, con su kernel | Un proceso, compartiendo el kernel del host |
+| Peso | Gigas | Decenas o cientos de MB |
+| Arranque | Minutos | Segundos |
+| Aislamiento | Más fuerte | Más ligero (namespaces y cgroups) |
+
+Aquí se usan las dos cosas: la VM es el entorno que exige el proyecto y donde corre Docker; dentro, cada servicio es un contenedor. La VM es el edificio y los contenedores son las salas.
+
+### Variables de entorno vs secrets
+
+| | Variables de entorno | Docker secrets |
+|---|---|---|
+| Cómo llegan al servicio | Como variables del proceso | Como archivos en `/run/secrets/` |
+| ¿Salen en `docker inspect`? | Sí | No |
+| Complejidad | Mínima | El script tiene que leer archivos |
+
+Uso variables de entorno cargadas desde `srcs/.env`, que está fuera de Git. Nunca hay contraseñas en un Dockerfile (lo escrito ahí queda grabado en la imagen), ni en los scripts, ni en el compose. Los secrets serían el siguiente paso en seguridad; aquí he preferido mantenerlo simple y legible.
+
+### Red Docker vs red del host
+
+Con `network: host` el contenedor usa directamente la red de la máquina: no hay aislamiento, se pisan los puertos y no hay nombres de servicio. Con una red Docker dedicada cada contenedor tiene su propia IP, se resuelven por nombre y solo sale al exterior lo que declaro en `ports:`. Por eso uso `inception_net`. `network: host` y `links` están prohibidos.
+
+### Volúmenes vs bind mounts
+
+| | Volumen nombrado | Bind mount |
+|---|---|---|
+| Quién gestiona la ruta | Docker | Yo, con una ruta del host |
+| Portabilidad | Alta | Depende de la estructura del host |
+| En este proyecto | Se usa para BD y WordPress | Prohibido para ellos |
+
+Para que los datos queden en `/home/aitorres/data` sin usar bind mounts, cambio el `data-root` de Docker a `/home/aitorres/data/docker`. Así los volúmenes nombrados acaban físicamente en `/home/aitorres/data/docker/volumes/`.
+
+### Otras decisiones
+
+- **`debian:bookworm` como base:** es la penúltima versión estable de Debian (la estable actual es la 13, trixie), como pide el proyecto.
+- **Etiqueta `1.0`, nunca `latest`**, y cada imagen se llama igual que su servicio.
+- **PHP-FPM escucha por TCP en el 9000**, no por socket Unix: un socket no se puede alcanzar desde otro contenedor.
+- **Scripts de arranque con `exec` al final:** el servicio real queda como PID 1, recibe las señales de parada y el contenedor vive mientras él viva. Nada de `tail -f`, `sleep infinity` ni bucles infinitos.
+- **Esperas con límite:** cuando un script espera a MariaDB lo hace con un máximo de 30 intentos y luego falla con un error claro.
+
+---
+
+## 4. Instrucciones
+
+### Requisitos
+
+- Una máquina virtual Debian (yo uso Debian 13 en VirtualBox, sin entorno gráfico).
+- Docker Engine y el plugin de Compose.
+- `make` y `git`.
+
+### Instalar Docker en Debian
+
+Desde el repositorio oficial de Docker (los paquetes de Debian van por detrás):
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin make git
+sudo usermod -aG docker $USER
+```
+
+Cierra sesión y vuelve a entrar para que el grupo `docker` se aplique, y comprueba con `docker run hello-world`.
+
+### Guardar los datos en `/home/aitorres/data`
+
+Esto se hace en la máquina (no está en el repo) y **antes** del primer `make`:
+
+```bash
+sudo systemctl stop docker docker.socket
+sudo mkdir -p /home/aitorres/data/docker
+echo '{ "data-root": "/home/aitorres/data/docker" }' | sudo tee /etc/docker/daemon.json
+sudo systemctl start docker
+docker info --format '{{.DockerRootDir}}'
+```
+
+La última línea debe imprimir `/home/aitorres/data/docker`.
+
+### Crear el archivo `.env`
+
+El archivo `srcs/.env` no está en Git. Créalo con tus propios valores:
+
+```env
+MYSQL_ROOT_PASSWORD=<contraseña_de_root>
+MYSQL_DATABASE=wordpress
+MYSQL_USER=wpuser
+MYSQL_PASSWORD=<contraseña_del_usuario>
+```
+
+Compose lo lee solo porque está junto al `docker-compose.yml`. Si falta una variable, se para con un mensaje claro.
+
+### Configurar el dominio
+
+El dominio `aitorres.42.fr` tiene que apuntar a la máquina que sirve el sitio:
+
+```bash
+echo "127.0.0.1 aitorres.42.fr" | sudo tee -a /etc/hosts
+```
 
 ### Construir y arrancar
 
 Desde la raíz del repositorio:
 
-    make
+```bash
+make
+```
 
-Los targets exactos del Makefile y los pasos de configuración se documentarán
-una vez implementados y probados.
+Construye las tres imágenes, crea la red y los volúmenes y arranca todo. Comprueba que los tres contenedores están en `Up`:
 
-### Parar el proyecto
+```bash
+make ps
+```
 
-    make down
+### Instalar WordPress (solo la primera vez)
 
+Abre `https://aitorres.42.fr` (acepta el aviso del certificado autofirmado) y sigue el instalador:
 
-### Acceso
+1. Idioma y título del sitio.
+2. Crea el administrador `nimda_wp`.
+3. En *Usuarios → Añadir nuevo*, crea `aitorres_wd` con perfil Suscriptor.
 
-- Sitio web: `https://aitorres.42.fr`
-- Administración de WordPress: `https://aitorres.42.fr/wp-admin`
+El panel de administración está en `https://aitorres.42.fr/wp-admin`.
 
-## Recursos
+### Comandos del Makefile
 
-- Enunciado del proyecto Inception proporcionado por 42.
-- Documentación oficial de Docker: https://docs.docker.com/
-- Documentación oficial de Docker Compose: https://docs.docker.com/compose/
-- Documentación oficial de Debian: https://www.debian.org/doc/
+| Comando | Qué hace |
+|---|---|
+| `make` / `make up` | Construye y arranca todo |
+| `make build` | Solo construye las imágenes |
+| `make down` | Para y elimina contenedores y red. **Conserva los datos** |
+| `make re` | `down` + reconstruir y arrancar. Conserva los datos |
+| `make ps` | Estado de los contenedores |
+| `make logs` | Logs en directo |
+| `make reset` | Como `down` pero **borra también los volúmenes**: se pierde la BD y los archivos de WordPress |
+| `make help` | Lista de comandos |
 
-### Uso de IA
+---
 
-La IA se usó como ayuda de estudio y planificación para interpretar el enunciado del
-proyecto, organizar el trabajo en issues y explicar conceptos. Cualquier explicación o
-sugerencia de configuración generada debe ser revisada, probada y entendida por el
-autor del proyecto antes de incluirse en el repositorio final.
+## 5. Los servicios por dentro
 
+### MariaDB
 
+**Dockerfile.** Parte de `debian:bookworm`, instala `mariadb-server` sin paquetes recomendados y limpia la caché de apt. Después **vacía `/var/lib/mysql`**: Debian lo preinicializa al instalar y, si se dejara, el script creería que ya hay datos y se saltaría la inicialización.
 
-Instalado VirtualBox
-Descargado Debian --> https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso
+**`60-override.cnf`.** Debian trae `bind-address = 127.0.0.1`, que solo aceptaría conexiones desde dentro del propio contenedor. Este archivo pone `0.0.0.0` para que WordPress pueda conectar desde la red Docker, y `skip-name-resolve` para no hacer DNS en cada conexión. Se llama `60-` porque MariaDB lee los archivos en orden alfabético y gana el último: así se carga después del `50-server.cnf` de Debian y lo sobrescribe. Escuchar en `0.0.0.0` no lo expone al exterior porque Compose no publica el 3306.
 
-Realizado sha512sum debian-13.
-    -> 825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb  debian-13.8.0-amd64-netinst.iso
-Clave Sha512sum web debian https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA512SUMS
-    -> 825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb  debian-13.8.0-amd64-netinst.iso
+**`init-mariadb.sh`** (es el `ENTRYPOINT`):
 
-A parte de visualmente, hacemos en consola 
-    sha512sum debian-13.8.0-amd64-netinst.iso | grep -q 825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb && echo "COINCIDE - ISO verificado" || echo "NO COINCIDE - algo va mal"
-        -> COINCIDE - ISO verificado    
+1. Comprueba que están las cuatro variables `MYSQL_*`; si falta alguna, el contenedor se para diciendo cuál.
+2. Si el volumen está vacío (primer arranque): inicializa la base de datos, arranca un servidor temporal sin red, crea la base de datos y el usuario con sus permisos, y apaga el temporal.
+3. Termina con `exec mysqld`, que queda como PID 1.
 
+La inicialización solo ocurre la primera vez. Por eso cambiar las contraseñas del `.env` después no afecta a una base de datos ya creada: hay que hacer `make reset`.
 
-Instalación de Debian en VirtualBox
-Descarga la ISO netinst de Debian y verifica su integridad calculando el SHA-512 y comparándolo con el valor publicado en SHA512SUMS.
-Crea una máquina virtual en VirtualBox:
-Nombre: Inception
-Tipo y versión: Debian de 64 bits
-Desmarca instalación desatendida para hacer la instalación manual.
-Memoria: 4 GB
-Procesadores: 2
-Disco virtual: 20 GB (el disco aparece como unos 21,5 GB en el instalador).
-EFI desactivado.
-Inicia la VM desde la ISO y selecciona Install para instalar en modo texto.
-Configura idioma, ubicación y teclado según corresponda.
-Configura la red:
-Nombre de dominio: dejar vacío.
-Mirror: país España y servidor sugerido deb.debian.org.
-Proxy HTTP: dejar vacío.
-Crea las credenciales locales. Cada persona debe elegir sus propias contraseñas; no las incluyas en el README ni en Git.
-Particiona el disco virtual:
-Guiado — utilizar todo el disco.
-Selecciona el disco virtual de la VM.
-Todos los ficheros en una partición.
-En este caso se creó una partición ext4 para / y una partición de intercambio.
-Confirma escribir los cambios en el disco.
-Cuando pregunte por medios de instalación adicionales, selecciona No.
-En selección de software, deja SSH server y utilidades estándar del sistema; deja desmarcados el escritorio, los entornos de escritorio, servidor web, servidor de impresión y Debian Blend.
-Acepta instalar GRUB en el disco virtual principal, normalmente /dev/sda.
-Al finalizar, selecciona Continuar para reiniciar. Comprueba que la unidad óptica de VirtualBox esté vacía para arrancar desde el disco virtual.
+### WordPress + PHP-FPM
 
+**Dockerfile.** Instala PHP-FPM y las extensiones que WordPress necesita (`php-mysql`, `php-curl`, `php-gd`, `php-mbstring`, `php-xml`, `php-zip`), más `curl` para descargar WordPress. No lleva NGINX.
 
+**`www.conf`.** Configura el pool de PHP-FPM: los workers corren como `www-data`, escuchan por TCP en `0.0.0.0:9000` y usan `pm = dynamic` con sus cuatro límites (con ese modo son obligatorios). Ojo con los comentarios: en los archivos de PHP solo comenta `;`; un `#` rompe el arranque.
 
+**`init-wordpress.sh`** (es el `ENTRYPOINT`):
 
-getent group              # todos los grupos del sistema (/etc/group)
-getent passwd             # todos los usuarios (/etc/passwd)
-getent group sudo         # qué usuarios pertenecen al grupo sudo
-groups                    # grupos de TU usuario actual
-groups aitorres           # grupos de un usuario concreto
-id aitorres               # uid, gid y todos los grupos de un usuario
-whoami                    # con qué usuario estás en la sesión
-
-instalamso sudo
-
-
-Instalar Docker Engine y Docker Compose en Debian
-Docker se instaló desde el repositorio oficial de Docker para Debian. En esta VM, Debian usa el nombre de versión trixie.
-
-1. Instalar los paquetes necesarios
-bash
-Copiar
-sudo apt update
-sudo apt install -y ca-certificates curl
-Pruebe:
-|
-2. Añadir la clave oficial de Docker
-bash
-Copiar
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-Pruebe:
-|
-La clave se guarda en /etc/apt/keyrings/docker.asc y permite que APT verifique los paquetes del repositorio.
-
-3. Añadir el repositorio de Docker
-El siguiente comando detecta automáticamente la arquitectura del sistema y el nombre de la versión Debian:
-
-bash
-Copiar
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-Pruebe:
-|
-Actualizar la lista de paquetes:
-
-bash
-Copiar
-sudo apt update
-Pruebe:
-|
-4. Instalar Docker Engine, Docker CLI, Buildx y Compose
-bash
-Copiar
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-Pruebe:
-|
-5. Comprobar las versiones instaladas y el funcionamiento
-bash
-Copiar
-docker --version
-docker compose version
-sudo docker run hello-world
-Pruebe:
-|
-La prueba debe mostrar Hello from Docker!. En esta instalación se obtuvo Docker Engine 29.10.1 y Docker Compose v5.8.1.
-
-6. Permitir que el usuario ejecute Docker sin sudo
-Añadir el usuario al grupo docker:
-
-bash
-Copiar
-sudo usermod -aG docker aitorres
-Pruebe:
-|
-El cambio no se aplica a la sesión abierta. Cerrar la sesión SSH:
-
-bash
-Copiar
-exit
-Pruebe:
-|
-Volver a conectarse desde PowerShell en Windows, usando el reenvío de puertos SSH configurado en VirtualBox:
-
-powershell
-Copiar
-ssh -p 2222 aitorres@127.0.0.1
-Pruebe:
-|
-Ya dentro de Debian, comprobar Docker sin sudo:
-
-bash
-Copiar
-docker run hello-world
-Pruebe:
-|
-La prueba debe terminar con Hello from Docker!.
-
-Nota: hello-world descarga y ejecuta una imagen de prueba para verificar Docker. No es una imagen de los servicios de Inception; las imágenes del proyecto se construirán localmente a partir de nuestros Dockerfiles.
-
-
-
-
-## Diseño de la infraestructura (servicios, red y volúmenes)
-
-Tres servicios, cada uno en su propio contenedor, construidos con Dockerfiles
-propios a partir de imágenes base Alpine o Debian (sin `latest`). Cada imagen
-tendrá el mismo nombre que su servicio:
-
-- `nginx`: único punto de entrada, TLS en el puerto 443.
-- `wordpress`: WordPress con PHP-FPM, sin nginx.
-- `mariadb`: base de datos utilizada por WordPress.
-
-Los tres se comunican por una red Docker dedicada (sin `network: host` ni
-`links`). Los contenedores se reinician en caso de fallo.
-
-Dos volúmenes nombrados de Docker (sin bind mounts), con sus datos en
-`/home/aitorres/data` del host:
-
-- `mariadb_data`: datos de la base de datos.
-- `wordpress_data`: archivos del sitio WordPress.
-
-Estructura prevista:
-
-srcs/
-├── docker-compose.yml
-└── requirements/
-    ├── mariadb/
-    │   └── Dockerfile
-    ├── wordpress/
-    │   └── Dockerfile
-    └── nginx/
-        └── Dockerfile
-
-
-
-mkdir -p: ¿qué significa la -p?
-mkdir crea carpetas. La opción -p hace que también cree las carpetas intermedias que falten y que no dé error si la carpeta ya existe.
-
-
-¿Qué es un Dockerfile?
-Un Dockerfile es un archivo de texto con instrucciones para construir una imagen Docker propia. Es una especie de receta: indica qué sistema base usar, qué paquetes instalar y qué configuración copiar o preparar. Docker lee esas instrucciones y crea una imagen; luego se puede arrancar un contenedor a partir de esa imagen.
-
-En este proyecto, el enunciado pide construir las imágenes de los servicios nosotros mismos. Por eso MariaDB no se instala directamente en Debian anfitrión: se instala dentro de la imagen que construiremos para el contenedor MariaDB. La VM solo necesita Docker, ya instalado.
-
-El lenguaje no es un lenguaje de programación general: es la sintaxis de instrucciones de Dockerfile, como FROM, RUN y COPY. Cada instrucción describe un paso de construcción.
-
-Qué haremos en la issue 6-crear-mariadb
-Esta issue implementa el servicio MariaDB, no toda la infraestructura de una vez:
-
-Crear la carpeta del servicio.
-Escribir su Dockerfile propio.
-Preparar la configuración de MariaDB y el script que inicializa la base de datos.
-Más adelante, conectar el servicio con Compose y añadir persistencia.
-
-
-Qué es un Dockerfile y por qué existe
-Docker ejecuta contenedores, y un contenedor se crea a partir de una imagen (una "plantilla" congelada: sistema base + paquetes + configuración). Un Dockerfile es el archivo de texto donde describes cómo construir esa imagen paso a paso.
-
-La idea clave: el Dockerfile es la receta, la imagen es el plato cocinado, el contenedor es el plato en marcha. Se escribe porque es reproducible y auditable: cualquiera puede leer el texto y reconstruir la misma imagen; para Inception, además, el subject exige escribir tus propios Dockerfiles en vez de descargar imágenes ajenas.
-
-Cómo se escribe
-Es un archivo de texto plano, sin extensión, llamado exactamente Dockerfile. Cada línea es una instrucción:
-
-dockerfile
-Copiar
-INSTRUCCIÓN argumento
-Pruebe:
-|
-Las instrucciones se escriben en mayúsculas por convención, y se ejecutan de arriba abajo: cada una crea una capa que Docker guarda en caché (si cambias una línea, solo se re-ejecutan esa y las siguientes).
-
-Las instrucciones clave
-dockerfile
-Copiar
-FROM debian:bookworm
-Pruebe:
-|
-Punto de partida: la imagen base sobre la que construyes. Siempre es la primera. Aquí se elige la base (Alpine o Debian) y su versión, nunca latest.
-
-dockerfile
-Copiar
-RUN apt-get update
-Pruebe:
-|
-Ejecuta un comando durante la construcción (dentro de la imagen que se está creando). Se usa para instalar paquetes, crear usuarios, dar permisos...
-
-dockerfile
-Copiar
-COPY conf/override.cnf /etc/mysql/mariadb.conf.d/
-Pruebe:
-|
-Copia un archivo de tu carpeta al interior de la imagen. Es como "meter" tu configuración dentro del futuro contenedor.
-
-dockerfile
-Copiar
-WORKDIR /app
-Pruebe:
-|
-Cambia el directorio de trabajo: los siguientes COPY, RUN... ocurren ahí dentro.
-
-dockerfile
-Copiar
-ENV MYSQL_ROOT_PASSWORD=xxx
-Pruebe:
-|
-Define una variable de entorno disponible en construcción y ejecución. Ojo: lo escrito aquí queda a la vista en la imagen, por eso el subject prohíbe contraseñas en el Dockerfile; las credenciales van por otro camino (variables inyectadas en tiempo de ejecución / secrets).
-
-dockerfile
-Copiar
-EXPOSE 3306
-Pruebe:
-|
-Documenta qué puerto usará el contenedor. No abre nada por sí solo; es informativo y sirve para que los contenedores de la misma red sepan con quién hablan.
-
-dockerfile
-Copiar
-ENTRYPOINT ["/usr/local/bin/init-mariadb.sh"]
-Pruebe:
-|
-El proceso principal que corre cuando arranca un contenedor de esta imagen. Docker mantiene ese proceso vivo mientras exista: si muere, el contenedor se para (y con la política de reinicio, se relanza).
-
-Tu Dockerfile de MariaDB, línea a línea
-dockerfile
-Copiar
-FROM debian:bookworm
-Pruebe:
-|
-Parte de Debian 12 como base.
-
-dockerfile
-Copiar
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends mariadb-server && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-Pruebe:
-|
-Instala MariaDB dentro de la imagen (esto responde a tu duda: no se instala en Debian anfitrión, se instala al construir). El \ encadena líneas; limpiar las listas de apt deja la imagen más pequeña.
-
-dockerfile
-Copiar
-COPY conf/override.cnf /etc/mysql/mariadb.conf.d/60-override.cnf
-COPY tools/init-mariadb.sh /usr/local/bin/init-mariadb.sh
-Pruebe:
-|
-Mete tu configuración y tu script de arranque dentro de la imagen. Estos dos archivos aún no existen: es lo siguiente que creamos.
-
-dockerfile
-Copiar
-RUN chmod +x /usr/local/bin/init-mariadb.sh
-Pruebe:
-|
-Le da permiso de ejecución al script.
-
-dockerfile
-Copiar
-EXPOSE 3306
-Pruebe:
-|
-MariaDB habla por el 3306.
-
-dockerfile
-Copiar
-ENTRYPOINT ["/usr/local/bin/init-mariadb.sh"]
-Pruebe:
-|
-Al arrancar el contenedor se ejecuta tu script, que preparará la base de datos y dejará mysqld como proceso principal (nunca tail -f ni bucles: está prohibido y además es lo correcto con PID 1).
-
-
-
-
-
-
-srcs/requirements/mariadb/conf/override.cnf
-  [mysqld]
-bind-address = 0.0.0.0
-port = 3306
-skip-name-resolve
-
-Qué es esto y por qué hace falta
-Es un archivo de configuración de MariaDB, formato tipo INI: secciones entre corchetes y pares clave = valor. La sección [mysqld] configura el demonio servidor (el proceso que arranca el contenedor).
-MariaDB en Debian lee sus archivos de /etc/mysql/mariadb.conf.d/ en orden alfabético y el último manda. El de Debian (50-server.cnf) trae bind-address = 127.0.0.1: solo aceptaría conexiones desde dentro del propio contenedor. El nuestro se llama 60-override.cnf a propósito: se carga después y sobrescribe esa línea.
-bind-address = 0.0.0.0: acepta conexiones desde la red Docker (así llegará WordPress). Solo es accesible dentro de la red interna; no publica el puerto a internet, eso se decide en Compose.
-skip-name-resolve: no pierde tiempo resolviendo nombres DNS para cada conexión; los permisos se comprueban por IP. Detalle de rendimiento típico en contenedores.
-Fíjate que aquí tampoco hay contraseñas: son ajustes de red, no secretos.
-
-
-
-srcs/requirements/mariadb/tools/init-mariadb.sh:
-  Qué hace y por qué así
-#!/bin/sh + set -e: es un script de shell; con set -e se aborta al primer error en vez de continuar roto.
-Las 4 variables con :?: si Compose no las inyecta, el contenedor se para con un mensaje claro. Las contraseñas nunca están escritas aquí: llegan en tiempo de ejecución desde el .env de Compose (así se cumple "no passwords in Dockerfiles"; este script tampoco las guarda, solo las usa).
-Inicialización solo la primera vez: mariadb-install-db prepara la estructura interna de la base de datos. Se comprueba si $DATA_DIR/mysql ya existe porque ese directorio vive en el volumen nombrado: el segundo arranque lo encuentra lleno y no toca nada, ahí está la persistencia.
-Servidor temporal en segundo plano: para crear la base de datos y el usuario de WordPress hace falta un MariaDB funcionando; se arranca con --skip-networking (nadie más puede conectar durante el setup) y se apaga limpio al acabar.
-Espera con límite (30 intentos): hay que esperar a que acepte conexiones, pero con contador y exit 1; así queda claro que no es un bucle infinito de los prohibidos por el subject.
-exec mysqld --user=mysql: exec reemplaza el script por el servidor real, que queda como proceso principal (PID 1) del contenedor. El contenedor vive mientras viva el servidor, y si muere, Docker lo reinicia por la política que pondremos en Compose. Nada de tail -f ni trucos.
-
-
-Cambiamos el nombre de override a 60-override.cnf  Por qué¿?¿
-Porque mariadb peude leer varios archivos a la vez y el 60 cuando vaya a leer varios, los ordena de menor a mayor, asi este config de mariadb lo leerá en su momento y antes otros archivos.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Tres piezas: docker build es el comando — lee el Dockerfile y ejecuta sus instrucciones para fabricar una imagen (una plantilla congelada, con Debian + MariaDB + tus archivos dentro). -t mariadb es la etiqueta: el nombre con el que guardas esa imagen (de tag); sin él, Docker la llama por el ID. srcs/requirements/mariadb es el contexto de build: la carpeta que Docker te "manda" al constructor; por eso los COPY solo pueden copiar cosas de ahí dentro, y por eso el Dockerfile vive junto a sus archivos.
-
-Qué más puede acompañar a build
--f ruta/Dockerfile
-Usa un Dockerfile con otro nombre/ubicación
-No lo llames Dockerfile
---no-cache
-Rehace todas las capas desde cero
-Cambies algo y dudes si usó lo viejo
---pull
-Vuelve a bajar la base antes de construir
-Quieras la versión más nueva de Debian
---build-arg K=V
-Pasa una variable al build
-Necesites algo solo al construir (ojo: no es sitio para contraseñas, quedan grabadas en la imagen)
-En nuestro flujo casi siempre será el simple: docker build -t nombre ruta/.
-
-El ciclo completo — build no va solo
-docker build -t X ruta/
-Crea la imagen desde el Dockerfile
-Fabricar el molde
-docker run X
-Crea y arranca un contenedor desde la imagen
-Vaciar hormigón en el molde
-docker ps
-Ver contenedores corriendo (-a incluye parados)
-Qué casas están habitadas
-docker logs nombre
-Ver lo que el contenedor escupe por terminal
-Escuchar lo que pasa dentro
-docker exec -it nombre bash
-Entrar dentro de un contenedor vivo
-Entrar en la casa y mirar
-docker stop / start
-Parar / arrancar un contenedor existente
-Apagar y encender
-docker rm nombre
-Borrar contenedor (la imagen queda)
-Demoler la casa
-docker rmi X
-Borrar la imagen
-Romper el molde
-docker images
-Listar imágenes que tienes
-Inventario de moldes
-La distinción clave que separa a quien entiende Docker de quien no: imagen = plantilla inmutable; contenedor = instancia viva (o parada) de esa plantilla. De una imagen nacen muchos contenedores; borras el contenedor y los datos que no estén en un volumen se pierden — exactamente por eso el proyecto monta MariaDB sobre un volumen.
-
-
-
-Modificamos init-mariadb.sh porque antes intentaba crear la base de datos y cambiar las contraseñas en cada arranque. Tras el primer arranque, MariaDB ya conserva esos datos y el script podía fallar al volver a arrancar.
-
-El cambio fue mover la inicialización —servidor temporal, creación de base de datos y usuarios, y apagado del servidor temporal— dentro del if que detecta un directorio de datos vacío. En cada arranque, después de eso, el script ejecuta mysqld como proceso principal.
-
-
-
-En un script .sh, la estructura básica es:
-
-sh
-Copiar
-if [ condición ]; then
-    # Se ejecuta si la condición es verdadera
-else
-    # Se ejecuta si la condición es falsa
-fi
-Pruebe:
-|
-if inicia la condición.
-[ condición ] la comprueba; los espacios dentro de los corchetes son necesarios.
-then marca el comienzo de las órdenes que se ejecutan si se cumple.
-else es opcional: sirve para el caso contrario.
-fi cierra el bloque if (if escrito al revés).
-
-En nuestro script, la condición es:
-sh
-Copiar
-if [ ! -d "$DATA_DIR/mysql" ]; then
-
-|
--d comprueba si existe un directorio; ! niega la condición. Por tanto, lo que va entre then y fi se ejecuta si no existe ese directorio, es decir, en la inicialización del volumen vacío.
-
-
-El recorrido, de arriba abajo
-El script empieza y le dice a la shell que lo interprete. Después activa una regla: si una orden falla, el script se detiene. Así no sigue como si todo hubiera salido bien.
-Comprueba las cuatro variables que necesita MariaDB: las contraseñas, el nombre de la base de datos y el usuario. Si alguna falta, muestra el mensaje correspondiente y se detiene.
-Define dos rutas para usarlas más adelante: dónde guarda MariaDB sus datos y dónde colocará el socket, que es un mecanismo de comunicación local.
-Prepara la carpeta del socket. mkdir -p crea la carpeta y cualquier carpeta intermedia que falte. Si ya existe, no da error por eso y la deja como está. Después, chown asigna esa carpeta al usuario mysql.
-Llega al if que mira los datos de MariaDB. La condición pregunta: “¿No existe el directorio interno de datos?”.
-Si no existe, el if entra en el bloque: es el primer arranque con el volumen vacío, así que prepara allí los datos iniciales.
-Si ya existe, no entra en ese bloque: interpreta que los datos ya estaban guardados.
-En la versión corregida que estamos planteando, solo en el primer caso se iniciaría temporalmente MariaDB. El until preguntaría repetidamente si ese servidor ya responde. Mientras no responda, ejecuta lo que hay entre do y done: cuenta un intento y espera un segundo. Si llega al límite de intentos, muestra un error y termina; si MariaDB responde, sale del bucle.
-Cuando el servidor temporal responde, el script crea la base de datos y el usuario, aplica sus permisos y luego apaga ese servidor temporal ordenadamente.
-Al salir del if, el script sigue con lo que queda debajo, tanto si era el primer arranque como si los datos ya existían. Arranca MariaDB de forma normal y la deja como proceso principal del contenedor.
-No hay un else explícito: en el segundo arranque, cuando la carpeta ya existe, el script simplemente salta la inicialización y continúa con el arranque normal.
-
-Importante: el archivo que revisé antes todavía tiene la inicialización de d
-
-
-
-COMPROBACIONES DOCKFILE:
-Para ver todos los contenedores, incluidos los detenidos:
-bash
-docker ps -a
-
-Para ver solo los que están ejecutándose:
-bash
-docker ps
-
-para ver cuánto ocupan las imágenes, contenedores, volúmenes y caché:
-bash
-docker system df
-
-Para ver las imágenes guardadas
-docker image ls
-
-Para eliminar imagenes vistas con ls:
-docker rmi hello-world:latest
-docker rmi mariadb:latest
-
-Para borrar contenedores
-docker rm $nombre/NAME:
-docker rm hello-world
-
-Conceptos Docker para el README
-Imagen: plantilla construida con un Dockerfile. Incluye un sistema base, los programas instalados y la configuración. En nuestro caso, mariadb:1.0 es la imagen de prueba con Debian y MariaDB.
-Contenedor: instancia creada a partir de una imagen; es donde el programa se ejecuta. mariadb-test es el contenedor que está ejecutando el servidor MariaDB. Una imagen puede servir para crear varios contenedores.
-Volumen local: almacenamiento que Docker mantiene separado del contenedor. Sirve para conservar datos aunque se elimine y se vuelva a crear el contenedor. Por ahora docker system df indica que no tenemos volúmenes; los añadiremos con Compose.
-Caché de build: capas que Docker conserva de construcciones anteriores. Si una parte no ha cambiado, Docker puede reutilizarla y construir más rápido. No es el almacenamiento persistente de la base de datos: para eso usaremos un volumen.
-Como analogía: la imagen es el plano y los materiales preparados; el contenedor es la casa construida y en uso; el volumen es el almacén separado donde guardas lo que no quieres perder si reconstruyes la casa; y la caché son piezas de construcción que Docker guarda para no repetir trabajo.
-
-
-
-
-docker run -d --name mariadb-test \
-  -e MYSQL_ROOT_PASSWORD= \
-  -e MYSQL_DATABASE=wordpress \
-  -e MYSQL_USER=wpuser \
-  -e MYSQL_PASSWORD= \
-  mariadb:1.0
-docker logs mariadb-test
-
-
-
-
-
-docker build -t wordpress:1.0 srcs/requirements/wordpress/
-
-docker network create inception-net && docker network ls
-
-
-
-docker run -d --name wordpress-test \
-  --network inception-net \
-  -e DB_NAME=wordpress \
-  -e DB_USER=wpuser \
-  -e DB_PASSWORD=LA_MISMA_PASSWORD_DE_LA_PRUEBA_MARIADB \
-  -e DB_HOST=mariadb-test \
-  wordpress:1.0 && sleep 10 && docker logs wordpress-test
-
-
-
-
-docker run -d --name wordpress-test \
-  --network inception-net \
-  -e DB_NAME=wordpress \
-  -e DB_USER=wpuser \
-  -e DB_PASSWORD= \
-  -e DB_HOST=mariadb-test \
-  wordpress:1.0
-
-verificar que la conexión con MariaDB funciona de verdad: los logs y el estado.:
-  sleep 20 && docker logs wordpress-test && docker ps --filter name=wordpress-test
-
-Para borrar un contenedor:
-borrar el contenedor muerto (libera el nombre)
-  docker rm wordpress-test
-borrar la imagen que lleva el archivo sucio horneado
-  docker rmi wordpress:1.0
-
-Para reconstruir un contenedor:
-reconstruir (el apt-get saldrá CACHED; se rehace desde el COPY)  
-  docker build -t wordpress:1.0 srcs/requirements/wordpress/
-verificar el FINAL del archivo dentro de la imagen nueva
-  docker run --rm --entrypoint cat wordpress:1.0 -An /etc/php/8.2/fpm/pool.d/www.conf | tail -n 15
-
-
-
-Acción: activar always en los dos contenedores:
-mariaDB:
-
-docker update --restart always mariadb-test && docker inspect --format '{{.Name}} → restart: {{.HostConfig.RestartPolicy.Name}}' mariadb-test
-
-WordPress (después de que el primero imprima restart: always):
-docker update --restart always wordpress-test && docker inspect --format '{{.Name}} → restart: {{.HostConfig.RestartPolicy.Name}}' wordpress-test
-
-
-
-
-
-1. Entorno base
-VM Debian 13 en VirtualBox; SSH desde el host: ssh aitorres@127.0.0.1 -p 2222 (forwarding 2222→22 en la NAT de VirtualBox).
-Docker Engine + Compose plugin instalados desde el repositorio apt oficial de Docker (no los paquetes de Debian), usuario añadido al grupo docker (sin sudo), verificación con hello-world.
-Repo: https://github.com/Jaitowerr/Inception.git. Layout: Makefile en raíz (pendiente), todo lo demás bajo srcs/.
-Reglas del subject que gobiernan cada decisión: imágenes construidas localmente (nada de imágenes oficiales, prohibido latest), red Docker dedicada (no network: host, no links), volúmenes nombrados con datos en /home/aitorres/data, sin bucles infinitos en entrypoints, sin passwords en archivos, NGINX con TLS en 443. El host no lleva ningún paquete de servidor: todo dentro de contenedores.
-Flujo: un branch por issue, PR en GitHub, merge a main. Issue 6 = MariaDB (PR #24), issue 7 = WordPress (mergeado hoy), issue 8 = NGINX (siguiente).
-2. Lo construido y verificado
-Red: docker network create inception-net (bridge definida por usuario → DNS interno por nombre de contenedor). MariaDB y WordPress se encuentran por nombre, sin IPs.
-MariaDB (srcs/requirements/mariadb/): Dockerfile (base debian:bookworm, wipe de /var/lib/mysql tras el apt porque Debian pre-inicializa y estropea el check de volumen vacío), conf/60-override.cnf (bind-address 0.0.0.0, skip-name-resolve, comentarios con # — en MariaDB sí valen), tools/init-mariadb.sh (inicializa solo si no existe /var/lib/mysql/mysql; crea BD wordpress, usuario wpuser, grants; luego mysqld en primer plano). Arranque de prueba: docker run -d --name mariadb-test con MYSQL_ROOT_PASSWORD=, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=. Verificado: init solo la primera vez, stop/start no re-inicializa, SELECTs OK como root y wpuser.
-WordPress (srcs/requirements/wordpress/): Dockerfile (base bookworm, php-fpm + extensiones meta de PHP 8.2, curl, ca-certificates), conf/www.conf (pool [www], listen = 0.0.0.0:9000 por TCP, no socket — clave para que NGINX le llegue desde otro contenedor; pm = dynamic con sus 4 directivas; comentarios solo con ;), tools/init-wordpress.sh (mkdir -p /var/www → si no existe wp-settings.php, descarga tarball y extrae → genera wp-config.php desde las 4 variables DB_* → chown www-data → espera a MariaDB con loop finito de 30 intentos → exec php-fpm8.2 -F). Arranque de prueba en --network inception-net con DB_NAME=wordpress, DB_USER=wpuser, DB_PASSWORD=, DB_HOST=mariadb-test. Verificado: MariaDB is reachable., contenedor Up, y puerto 9000 alcanzable desde otro contenedor (PUERTO-9000-OK).
-Reinicio (obligatorio del subject): docker update --restart always mariadb-test wordpress-test — verificado con reboot real de la VM: los dos Up solos al arrancar.
-3. Los problemas que ya sufrimos (para reconocerlos al reconstruir)
-tar: /var/www: Cannot open — ningún paquete crea /var/www; el script debe hacer mkdir -p antes de extraer. Si lo ves, falta ese mkdir.
-syntax error, unexpected END_OF_LINE + Unable to include ... www.conf at line N — líneas de comentario con # en un .conf de PHP. Desde PHP 7.0 el # NO comenta en los INI de PHP (php.ini, pool.d/*.conf): solo vale ;. En MariaDB pasa lo contrario (# vale). Regla: ; en PHP, # en MariaDB. Debug: docker run --rm --entrypoint cat <imagen> -An <ruta> ($=LF, ^M$=CRLF de Windows, BOM visible; el "in Unknown on line 2" es cosmético, el fiable es el at line N).
-Access denied for user 'wpuser' (30 Waiting, exit 1) — contraseña enviada ≠ contraseña guardada. WordPress solo envía credenciales. La real se recupera con docker inspect mariadb-test --format '{{range .Config.Env}}{{println .}}{{end}}' | grep MYSQL. El loop no distingue "BD caída" de "password mala"; el lado de MariaDB lo aclara en sus logs.
-Exited (255) sin explicación tras apagar el PC — muerte externa (VM apagada con los contenedores dentro). Firma: logs sin mensaje de shutdown (un mysqld limpio siempre se despide; silencio = muerte violenta). Arreglo: restart: always. Y parado ≠ borrado: docker start revivi con datos; los checks -d/-f de los init-scripts evitan re-inicializar.
-docker rm no es idempotente — segunda llamada → No such container: significa que la primera funcionó. -f fuerza el borrado de un contenedor en ejecución.
-WordPress se re-descarga en cada contenedor nuevo — sin volumen, el tarball vive en la capa del contenedor y muere con el docker rm (el reboot no cuenta: el mismo contenedor revivió y saltó la descarga). Es el argumento de los volúmenes nombrados, pendiente para Compose.
-Build fallido no deja imagen — solo capas cacheadas. Y la imagen es una foto de srcs/ en el momento del build: cualquier fix exige editar → push → git pull en la VM → rebuild. El build cachea por capas: cambiar un archivo invalida desde su COPY hacia abajo; el apt-get sale CACHED.
-4. Reconstrucción desde cero en otra máquina
-VM Debian 13 en VirtualBox (o PC de 42) + SSH/forwarding si aplica.
-Docker Engine + Compose desde el repo oficial; grupo docker; hello-world.
-git clone https://github.com/Jaitowerr/Inception.git (repo privado: token/acceso como dokumentamos).
-docker network create inception-net.
-docker build -t mariadb:1.0 srcs/requirements/mariadb/ y arrancar mariadb-test con las 4 variables MYSQL_*.
-docker build -t wordpress:1.0 srcs/requirements/wordpress/ y arrancar wordpress-test en la red con las 4 DB_*.
-Verificar: docker logs wordpress-test (reachable + Up) y el test del 9000 con /dev/tcp.
-docker update --restart always en ambos + prueba de sudo reboot.
-Siguiente issue: NGINX con TLS → luego Compose (volúmenes, secrets, restart: always), Makefile, dominio, docs.
-
-
-
-
-
-
-
-
+1. Comprueba las variables `DB_*`.
+2. Si no hay WordPress en el volumen, lo descarga y lo extrae.
+3. Si no existe `wp-config.php`, lo genera con las credenciales de las variables.
+4. Ajusta permisos para `www-data`.
+5. Espera a MariaDB con un máximo de 30 intentos.
+6. Termina con `exec php-fpm8.2 -F`, que queda como PID 1.
 
 ### NGINX
 
-NGINX es el único punto de entrada a la infraestructura. El servicio se construye desde un Dockerfile propio basado en Debian y escucha por HTTPS en el puerto 443, utilizando un certificado TLS autofirmado para `aitorres.42.fr`.
+**Dockerfile.** Instala NGINX y OpenSSL, y genera durante el build un certificado autofirmado para `aitorres.42.fr` (clave sin contraseña, para que NGINX arranque solo, válido un año). Borra el sitio por defecto de Debian para que nada escuche en el puerto 80, y arranca con `daemon off;` para quedarse en primer plano.
 
-NGINX comparte los archivos de WordPress mediante un volumen montado en modo de solo lectura. Sirve directamente los archivos estáticos y reenvía las peticiones PHP a PHP-FPM en el servicio `wordpress` a través de la red Docker dedicada.
+**`inception.conf`.** Escucha solo en el 443 con TLS 1.2 y 1.3. Sirve los archivos del sitio desde el volumen de WordPress (montado en solo lectura) y manda los `.php` a `wordpress:9000`. El `try_files` hace que cualquier ruta que no sea un archivo real se la pase a `index.php`, que es lo que hace funcionar los enlaces permanentes de WordPress.
 
-La configuración se encuentra en `srcs/requirements/nginx/conf/inception.conf`. La imagen genera el certificado durante la construcción y elimina el sitio predeterminado de Debian para utilizar únicamente la configuración del proyecto.
+El certificado es autofirmado, así que el navegador avisará de que no se fía. Es lo esperado en un entorno de pruebas: la conexión va cifrada igualmente.
 
-La integración se verificó desde la red Docker con una petición HTTPS a NGINX. WordPress respondió con una redirección HTTP 302 a `/wp-admin/install.php`, como corresponde antes de completar la instalación del sitio.
+---
 
+## 6. Docker Compose y Makefile
 
+### `docker-compose.yml`
 
+Cada servicio se define con:
 
+- `build:` la carpeta de su Dockerfile e `image:` su nombre y etiqueta.
+- `restart: always`.
+- `environment:` con variables sacadas del `.env` (con `${VAR:?mensaje}`, que aborta si falta alguna).
+- `volumes:` y `networks:`.
+- `depends_on:` para el orden de arranque: MariaDB, luego WordPress, luego NGINX. Ojo, solo ordena el arranque, no espera a que el servicio esté listo; de esperar se encargan los scripts.
 
-Cómo encaja todo
-Cada carpeta de srcs/requirements/ tiene su Dockerfile, y ese Dockerfile copia dentro de la imagen su conf/ y su tools/ con COPY.
-docker-compose.yml ya no ejecuta nada a mano. Para cada servicio hace build: ./requirements/x, que lanza ese Dockerfile.
-Además de construir, Compose crea la red y los volúmenes, inyecta las variables, aplica restart: always y arranca en orden.
-El Dockerfile construye la imagen. Compose es el que la pone en marcha con todo lo de alrededor.
+Solo NGINX tiene `ports: "443:443"`. Compose añade el nombre de proyecto (`srcs`) como prefijo, así que los recursos aparecen en Docker como `srcs_inception_net`, `srcs_mariadb_data`, `srcs_wordpress_data`, etc.
 
-Quién llama al .env
-Nadie lo llama explícitamente: Compose lo lee solo. Busca un archivo llamado .env en el directorio del proyecto, que es la carpeta del docker-compose.yml, o sea srcs/. Por eso funciona sin ninguna línea que lo mencione. El recorrido es este:
+Las credenciales viajan así: Compose lee `srcs/.env`, sustituye cada `${VARIABLE}` y se la pasa al contenedor como variable de entorno; el script la lee y la usa. Los Dockerfiles nunca ven el `.env`, por eso no hay contraseñas dentro de las imágenes.
 
-Compose carga srcs/.env y obtiene MYSQL_*.
-Sustituye cada ${MYSQL_PASSWORD} del .yml por su valor.
-El bloque environment: los pasa al contenedor como variables de entorno.
-init-mariadb.sh e init-wordpress.sh las leen como variables normales ($MYSQL_PASSWORD, $DB_PASSWORD).
-Los Dockerfiles nunca ven el .env, y por eso no hay contraseñas dentro de las imágenes.
+### `Makefile`
 
+Todo se ejecuta desde la raíz y envuelve a `docker compose -f srcs/docker-compose.yml`. No hay `clean`/`fclean`: el destructivo se llama `reset` para que quede claro que borra datos.
 
+---
 
-### Docker Compose
+## 7. Bonus
 
-`srcs/docker-compose.yml` orquesta los tres servicios (`mariadb`, `wordpress` y
-`nginx`). Cada uno se construye con `build:` desde su carpeta en
-`srcs/requirements/`, cuyo Dockerfile copia su configuración y su script de arranque.
+Cuatro servicios extra, cada uno con su Dockerfile y su contenedor. No tocan ninguna imagen del obligatorio y publican los puertos extra que el proyecto permite en el bonus.
 
-- **Red:** los tres servicios comparten la red dedicada `inception_net`; se
-  encuentran por nombre de servicio (por ejemplo, WordPress usa `mariadb` como host).
-- **Volúmenes:** `mariadb_data` guarda la base de datos y `wordpress_data` los
-  archivos del sitio. NGINX monta este último en solo lectura.
-- **Reinicio:** los tres usan `restart: always`.
-- **Orden de arranque:** MariaDB, luego WordPress y por último NGINX (`depends_on`).
-- **Puertos:** solo NGINX publica el 443; MariaDB y PHP-FPM quedan dentro de la red.
-- **Configuración sensible:** las credenciales se leen de `srcs/.env`, un archivo
-  local excluido de Git que Compose carga automáticamente.
+| Servicio | Imagen | Para qué | Puerto en el host |
+|---|---|---|---|
+| `static` | `static:1.0` | Web estática en HTML | 8080 |
+| `ftp` | `ftp:1.0` | Servidor FTP sobre el volumen de WordPress | 21 y 21000-21010 |
+| `adminer` | `adminer:1.0` | Cliente web de MariaDB | 8081 |
+| `backup` | `backup:1.0` | Copias automáticas de la base de datos | ninguno |
 
-Verificación: `https://aitorres.42.fr/` responde con una redirección 302 a
-`/wp-admin/install.php`, y esa página carga con un 200.
+### Variables extra del `.env`
 
+```env
+FTP_USER=ftpuser
+FTP_PASSWORD=<contraseña_ftp>
+FTP_PASV_ADDRESS=127.0.0.1
+BACKUP_RETENTION_DAYS=7
+```
 
+`FTP_PASV_ADDRESS` y `BACKUP_RETENTION_DAYS` son opcionales (esos son sus valores por defecto).
 
+### Sitio estático
 
-### WordPress: instalación y usuarios
+Una web estática (un `index.html`) servida por NGINX en un contenedor aparte. No lleva PHP, ni WordPress, ni base de datos, ni TLS, ni volúmenes: NGINX devuelve siempre el mismo archivo. Escucha en el 80 del contenedor y Compose lo publica en el 8080.
 
-WordPress se instaló desde el instalador web, accediendo mediante HTTPS a
-`https://aitorres.42.fr`. Se configuró el idioma español y se estableció
-`Inception` como título del sitio. Como es un entorno local de pruebas, se
-activó la opción para pedir a los motores de búsqueda que no indexen el sitio.
+```bash
+curl -I http://127.0.0.1:8080
+```
 
-Se crearon dos cuentas de WordPress:
+Para cambiar el puerto (por ejemplo al 4444), edita el `ports:` del servicio `static` a `"4444:80"` y haz `make re`.
 
-- **Administrador:** `nimda_wp`.
-- **Usuario normal:** `aitorres_wd`, con el perfil **Suscriptor**.
+### FTP
 
-Las contraseñas se guardan localmente y no se incluyen en este repositorio.
+Un servidor `vsftpd` cuya raíz **es** la raíz de WordPress: lo que subes por FTP aparece en el sitio, y lo que hay en el sitio lo puedes bajar. Monta `wordpress_data` en lectura y escritura.
 
+- Sin acceso anónimo; usuario enjaulado en su carpeta.
+- El FTP usa dos conexiones: control por el 21 y datos por otro puerto. En modo pasivo el servidor abre un puerto alto y se lo dice al cliente, por eso se publica el rango 21000-21010. La dirección que anuncia es `pasv_address` (por defecto `127.0.0.1`, se cambia con `FTP_PASV_ADDRESS` sin reconstruir la imagen).
+- Los archivos subidos quedan como `ftpuser` con permisos `644`: WordPress puede leerlos pero no reescribirlos. Los archivos de WordPress (`www-data`) no los puede borrar: el `DELE` responde `550`, que es lo correcto.
+- `docker compose logs ftp` sale vacío aunque funcione (vsftpd usa syslog); la prueba real es conectarse.
 
+**Subir y bajar archivos** (desde la raíz del repo, en la máquina donde corre Docker):
 
+| | Con `make` | Sin `make` |
+|---|---|---|
+| Subir | `make ftp_env FILE=~/granjero.txt` | `curl -v --user ftpuser:<FTP_PASSWORD> -T ~/granjero.txt ftp://127.0.0.1/granjero.txt` |
+| Bajar | `make ftp_down FILE=wp-cron.php` | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/wp-cron.php -o ~/wp-cron.php` |
+| Listar | `make ftp_ls` | `curl -s --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/` |
+| Borrar | `make ftp_dele FILE=granjero.txt` | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/ -Q 'DELE granjero.txt'` |
 
-## Makefile
+`ftp_down` guarda el archivo en el directorio desde el que lanzas `make`.
 
-Todos los comandos se ejecutan desde la raíz del repositorio y envuelven
-`docker compose -f srcs/docker-compose.yml`.
+**Comprobar que un archivo subido está en el sitio:**
 
-make
-Equivale a make up: construye y arranca el proyecto.
-make up
-Construye las imágenes y levanta los servicios en segundo plano.
-make build
-Construye las imágenes sin arrancar contenedores.
-make down
-Para y elimina contenedores y red; conserva los volúmenes.
-make re
-down + up --build: reinicia reconstruyendo.
-make ps
-Muestra el estado de los contenedores.
-make logs
-Sigue los logs de todos los servicios en tiempo real.
-make reset
-down -v: elimina también los volúmenes y sus datos. Después, make up.
-make help
-Muestra esta lista de targets.
-make reset borra la base de datos y los archivos de WordPress: úsalo solo
-cuando quieras empezar de cero. Para reiniciar conservando los datos, usa
-make re.
+```bash
+docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
+curl -ks https://aitorres.42.fr/granjero.txt
+```
 
+Si aparece por HTTPS es que está en el volumen y NGINX lo sirve como estático.
 
+### Adminer
 
-USER_DOC.md — documentación de usuario
-Está pensada para quien va a usar o administrar el sitio, sin necesidad de conocer Docker. Empieza describiendo los tres servicios que componen la infraestructura y el papel de cada uno: NGINX como único punto de entrada que sirve el sitio por HTTPS en el puerto 443, WordPress con PHP-FPM como aplicación web y panel de administración, y MariaDB como base de datos que no es accesible desde fuera del proyecto.
+Cliente de base de datos en el navegador (alternativa ligera a phpMyAdmin): Apache + PHP + el paquete Debian `adminer`, en `http://127.0.0.1:8081`. No guarda nada ni monta volúmenes; es solo un cliente de MariaDB, así que si borras el contenedor no se pierde nada.
 
-Después explica el ciclo de vida del proyecto desde la raíz del repositorio: make construye las imágenes y arranca todo, make down para y elimina los contenedores conservando los datos, make re reinicia reconstruyendo las imágenes, y el target destructivo elimina también los volúmenes y con ellos toda la información. Ese es el punto donde el usuario debe entender que hay una operación que borra la base de datos y los archivos del sitio, y que no es la misma que simplemente parar.
+Para entrar:
 
-La sección de acceso recoge las dos direcciones útiles, https://aitorres.42.fr para el sitio y /wp-admin para el panel, y advierte de dos cosas que suelen confundir: que el certificado es autofirmado y el navegador mostrará una advertencia que hay que aceptar, y que el dominio debe resolver a la máquina donde corre el proyecto mediante el archivo hosts.
+| Campo | Valor |
+|---|---|
+| Sistema | MySQL |
+| Servidor | `mariadb` (no `localhost`: sería el propio contenedor de Adminer) |
+| Usuario / contraseña / base de datos | Los `MYSQL_*` del `.env` |
 
-En credenciales establece la regla del proyecto: las contraseñas no están en el repositorio. Las variables de MariaDB viven en un archivo local srcs/.env ignorado por Git que hay que crear antes de arrancar, y las cuentas de WordPress son nimda_wp como administrador y aitorres_wd como usuario normal con rol Suscriptor, con sus contraseñas guardadas fuera del repositorio. Cierra con las comprobaciones básicas: make ps debe mostrar los tres contenedores en estado Up, make logs permite seguir los registros en tiempo real, y la web debe cargar el sitio ya instalado sin redirigir al instalador.
+El Dockerfile borra el `index.html` de bienvenida de Debian, porque Apache lo sirve antes que `index.php` y tapaba a Adminer.
 
-DEV_DOC.md — documentación de desarrollador
-Está dirigida a quien va a configurar, construir o mantener la infraestructura, y por eso arranca con la arquitectura: la infraestructura corre en una máquina virtual Debian y se gestiona con Docker Compose, con cada servicio construido localmente desde su propio Dockerfile. Detalla el reparto de responsabilidades entre NGINX, que sirve los archivos estáticos de WordPress y reenvía las peticiones PHP a PHP-FPM; WordPress, que ejecuta PHP-FPM en el puerto 9000 y se conecta a MariaDB; y MariaDB, cuyo puerto no se publica en el host. Los tres comparten la red dedicada inception_net y se descubren por nombre de servicio, sin network: host ni links.
+```bash
+make adminer_on
+make adminer_off
+```
 
-La sección de estructura sitúa cada pieza del repositorio: el Makefile en la raíz, srcs/docker-compose.yml con servicios, imágenes, red y volúmenes, y las tres carpetas bajo srcs/requirements/ con sus Dockerfiles, configuraciones y scripts de inicialización.
+### Backup
 
-La configuración local documenta que Compose lee MYSQL_ROOT_PASSWORD, MYSQL_DATABASE, MYSQL_USER y MYSQL_PASSWORD desde srcs/.env, junto al Compose, y fija la norma de no escribir credenciales en Dockerfiles, scripts ni documentación. La sección de construcción y ejecución recorre los targets del Makefile uno a uno, desde make y make build hasta make down, make re y el target que borra volúmenes, con la advertencia explícita de que ese último elimina los datos persistentes de MariaDB y WordPress.
+Un contenedor con `cron` y `mariadb-client` que hace un volcado de la base de datos cada día a las 03:00 y lo guarda comprimido (`.sql.gz`) en su **propio volumen**, `backup_data`.
 
-Persistencia y red explica que los volúmenes nombrados mariadb_data y wordpress_data conservan la base de datos y los archivos del sitio cuando se eliminan los contenedores, que el almacenamiento Docker de la VM tiene su data-root en /home/aitorres/data/docker, y que solo NGINX publica un puerto en el host, el 443, mientras MariaDB y PHP-FPM quedan accesibles únicamente desde la red interna. La sección de TLS y dominio cubre el certificado autofirmado generado al construir la imagen de NGINX y la necesidad de que el dominio resuelva a la VM para acceder desde otra máquina. Termina con una verificación en cinco pasos: make, make ps con los tres servicios Up, abrir el sitio, iniciar sesión en /wp-admin y comprobar la persistencia con make down seguido de make.
+¿Por qué un volumen aparte? Porque `make reset` borra los volúmenes del proyecto: si las copias estuvieran dentro del volumen de MariaDB, desaparecerían con él. Así sobreviven y sirven para restaurar. Las copias más antiguas de `BACKUP_RETENTION_DAYS` días (7 por defecto) se borran solas.
 
+Detalle técnico: `cron` no hereda las variables de entorno del contenedor, así que el `entrypoint.sh` escribe las credenciales en `/etc/backup.env` (permisos `0600`) y lo carga la tarea programada.
 
+```bash
+make backup_on
+make backup_now
+make backup_ls
+make backup_restore FILE=<nombre>.sql.gz
+make backup_off
+```
 
+Restaurar borra y recrea las tablas del volcado, no fusiona datos.
 
+---
 
+## 8. Problemas que nos encontramos
 
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `tar: /var/www: Cannot open` | Ningún paquete crea ese directorio | `mkdir -p /var/www` antes de extraer |
+| `unexpected END_OF_LINE` en `www.conf` | Comentarios con `#` en un archivo de PHP | Usar `;` (en MariaDB sí vale `#`) |
+| `Access denied for user 'wpuser'` | La contraseña enviada no es la guardada: el `.env` solo se aplica en el primer arranque | Revisar el `.env` o hacer `make reset` |
+| MariaDB se saltaba la inicialización | Debian preinicializa `/var/lib/mysql` al instalar | Vaciarlo en el Dockerfile |
+| Fallaba al arrancar por segunda vez | La inicialización se repetía | Meterla dentro del `if` del volumen vacío |
+| Error 500 en WordPress | Faltaba cargar `wp-settings.php` al final de `wp-config.php` | Añadir `ABSPATH` y el `require_once` |
+| Contenedores en `Exited (255)` tras apagar | La VM se apagó con ellos en marcha | `restart: always` |
+| Un cambio no se aplica | La imagen es una foto del momento del build | Editar y `make re` |
+| Adminer muestra la página de Debian | `index.html` se sirve antes que `index.php` | Borrarlo en el Dockerfile |
+| FTP conecta pero se cuelga al transferir | El cliente no alcanza la IP pasiva anunciada | Ajustar `FTP_PASV_ADDRESS` |
 
+---
 
+## 9. Recursos y uso de IA
 
+### Documentación
 
+- [Docker](https://docs.docker.com/) y [referencia del Dockerfile](https://docs.docker.com/reference/dockerfile/)
+- [Buenas prácticas de Dockerfile](https://docs.docker.com/build/building/best-practices/)
+- [Docker Compose](https://docs.docker.com/compose/)
+- [Debian](https://www.debian.org/doc/)
+- [NGINX](https://nginx.org/en/docs/)
+- [MariaDB](https://mariadb.com/kb/en/documentation/)
+- [PHP-FPM](https://www.php.net/manual/es/install.fpm.configuration.php)
+- [WordPress](https://developer.wordpress.org/)
+- [OpenSSL](https://docs.openssl.org/)
+- [vsftpd](https://security.appspot.com/vsftpd.html)
 
+### Uso de IA
 
+Usé un asistente de IA para entender conceptos de Docker, revisar los Dockerfiles y scripts contra el enunciado, depurar errores (comentarios en PHP-FPM, modo pasivo del FTP, reinicio de contenedores) y ordenar esta documentación. Todo el código lo escribí, lo probé y lo entendí yo en la VM antes de incluirlo.
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<!-- README CREADO HASTA AQUI, A APRTIR DE AQUI NO CREADO, BONUS: -->
-
-
-
-# STATIC
-
-Antes tenías tres contenedores y un solo camino de entrada. NGINX escuchaba en el 443 con TLS, hablaba con WordPress por el 9000, WordPress hablaba con MariaDB por el 3306, y los dos volúmenes guardaban la base de datos y los archivos del sitio. Todo lo que veías en el navegador lo generaba WordPress en PHP en cada petición, consultando la base de datos. Ese es el obligatorio y sigue igual.
-
-Ahora hay un cuarto contenedor, static, que no participa en nada de eso. Tiene su propia imagen static:1.0, construida desde su propio Dockerfile sobre Debian Bookworm, con NGINX instalado y un único archivo copiado dentro: index.html. No lleva PHP, no lleva WordPress, no lleva MariaDB, no lleva TLS y no monta ningún volumen. Escucha en el puerto 80 del contenedor y Compose lo publica en el 8080 del host, que es un puerto extra permitido porque el subject dice que para el bonus «you may open more ports to suit your needs». Comparte la red inception_net con los demás, pero no necesita hablar con nadie: sirve el HTML y ya.
-
-La diferencia práctica es que el sitio estático es contenido fijo. Cuando pides http://127.0.0.1:8080, NGINX devuelve el mismo archivo siempre, sin consultar base de datos y sin ejecutar código. Es más rápido y más simple, y por eso es el bonus más barato de los cuatro: no toca ninguna imagen existente ni obliga a reconstruir WordPress. Redis habría que añadir php-redis a la imagen de WordPress y un plugin; FTP obliga a montar vsftpd con usuarios y puertos pasivos sobre el volumen; Adminer necesita PHP y su propio servidor. El estático reutiliza el mismo patrón que ya dominas y demuestra que sabes levantar un servicio independiente con su Dockerfile, que es justo lo que pide el bonus.
-
-
-## cambiar puerto de salida, ejemplo de 8080 a 4444:
-Cambio — srcs/docker-compose.yml, en el servicio static
-  #Publica el puerto del sitio estático: el bonus permite abrirlo.
-    ports:
-      # Puerto 4444 de la VM hacia el 80 del contenedor, que es donde escucha NGINX.
-      - "4444:80"
-make re
-curl -I http://127.0.0.1:4444 debe dar 200 OK
-WINDOWS PWER SHELL
-  & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 delete "static"
-  & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "Inception" natpf1 "static,tcp,127.0.0.1,4444,,4444"
-
-LINUX
-VBoxManage controlvm Inception natpf1 delete static
-VBoxManage controlvm Inception natpf1 "static,tcp,127.0.0.1,4444,,4444"
-
-
-
+<br><br><br><br><br><br><br><br><br><br><br>
 
 
 
@@ -1293,165 +806,4 @@ Recibir:
   scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
 
 Lo que ahcemos es con make descargar de wordpress o cargar y con scp de la VM a nuestro equipo
-
-
-
-
-
-### Adminer (bonus)
-
-El bonus añade un cliente de base de datos en el navegador, en su propio
-contenedor, para poder consultar y editar MariaDB sin entrar en la máquina ni
-escribir `mysql` en una consola. Es el sexto contenedor del proyecto y el único
-que habla con la base de datos desde fuera de WordPress.
-
-#### Qué hace y por qué
-
-Adminer es una aplicación PHP de un solo archivo que se sirve como una página
-web: se abre, se rellena un formulario con el servidor, el usuario, la
-contraseña y el nombre de la base de datos, y a partir de ahí se navega por las
-tablas, se lanzan consultas SQL y se exportan datos. Es la alternativa ligera a
-phpMyAdmin, que ocupa mucho más y trae más dependencias.
-
-La diferencia con el resto de servicios es que Adminer **no guarda nada**. No
-monta ningún volumen, no escribe en `wordpress_data` ni en `mariadb_data` y no
-participa en el camino de entrada del sitio. Es un cliente: lee y escribe en
-MariaDB a través de la red Docker, y si se borra el contenedor no se pierde
-información, porque la información siempre estuvo en el volumen de MariaDB.
-
-#### Cómo está construido
-
-- `srcs/requirements/adminer/Dockerfile`: imagen `adminer:1.0` sobre Debian
-  Bookworm con Apache, el módulo PHP para Apache y el paquete Debian `adminer`.
-  No contiene contraseñas.
-- El paquete instala el programa en `/usr/share/adminer/adminer.php`, y el
-  Dockerfile lo copia a `/var/www/html/index.php` para que se sirva al entrar en
-  la URL. Además borra el `/var/www/html/index.html` que Debian deja como página
-  de bienvenida, porque `DirectoryIndex` lo pone por delante de `index.php` y
-  tapaba a Adminer.
-- Apache escucha en el puerto 80 del contenedor y Compose lo publica en el 8081
-  del host, un puerto extra permitido por el subject para el bonus. Es el tercer
-  servidor web del proyecto y el único que no es NGINX, así que la cabecera
-  `Server: Apache` lo distingue de los demás.
-- Comparte la red `inception_net` y depende de `mariadb`, pero no necesita el
-  volumen de WordPress para nada.
-
-#### Cómo se conecta a la base de datos
-
-En el campo *Servidor* no vale `localhost`: Adminer vive en su propio
-contenedor, así que `localhost` sería él mismo. Hay que escribir `mariadb`, el
-nombre del servicio, que es como se resuelve dentro de la red de Compose. El
-usuario, la contraseña y el nombre de la base de datos son los `MYSQL_*` del
-archivo `srcs/.env`, los mismos que usa WordPress.
-
-La contraseña no se puede pasar por la URL: Adminer solo acepta por parámetros
-el servidor, el usuario y la base de datos, así que se pueden prerrellenar tres
-de los cinco campos y queda la contraseña por escribir. Es deliberado, porque
-una contraseña en la barra de direcciones acaba en el historial del navegador y
-en los registros de Apache.
-
-#### Verificación
-
-`curl -I http://127.0.0.1:8081` devuelve `200 OK` con `Server: Apache/2.4.72
-(Debian)`, las cookies `adminer_sid` y `adminer_key`, y una
-`Content-Security-Policy` con nonce, que son cabeceras de Adminer y no de la
-página de bienvenida de Debian. En el navegador aparece el formulario de acceso
-y, tras entrar con el servidor `mariadb` y las credenciales del `.env`, se ven
-las tablas de WordPress (`wp_posts`, `wp_users`, `wp_options` y el resto).
-
-#### Arranque y parada
-
-`make adminer_on` enciende solo este contenedor y muestra su URL;
-`make adminer_off` lo apaga sin tocar el obligatorio ni los otros bonus.
-
-
-
-### Backup (bonus)
-
-El bonus añade un servicio de copias de seguridad de la base de datos, en su
-propio contenedor, para poder recuperar el sitio si la base se corrompe o si se
-borra por accidente. Es el séptimo contenedor del proyecto y el único que lee
-MariaDB sin que WordPress intervenga.
-
-#### Qué hace y por qué
-
-El obligatorio guarda la base de datos en el volumen `mariadb_data`, y eso
-protege los datos de que se borre el contenedor. No los protege de dos cosas: de
-`make reset`, que hace `down -v` y elimina todos los volúmenes del proyecto, y de
-una tabla corrupta o un `DELETE` equivocado, que se guardan en el volumen igual
-de bien que los datos buenos. Un volcado periódico en un volumen aparte es la
-respuesta estándar a los dos casos, y no obliga a modificar ninguna imagen
-existente.
-
-#### Cómo está construido
-
-- `srcs/requirements/backup/Dockerfile`: imagen `backup:1.0` sobre Debian
-  Bookworm con `mariadb-client` y `cron`. No contiene contraseñas.
-- `srcs/requirements/backup/tools/entrypoint.sh`: se ejecuta al arrancar.
-  Escribe las credenciales en `/etc/backup.env` con permisos `0600` y cede el
-  primer plano a `cron` con `exec`, de modo que `cron` queda como PID 1. Hace
-  falta porque `cron` no hereda las variables de entorno del contenedor: sin ese
-  fichero, el volcado se lanzaría sin usuario ni contraseña.
-- `srcs/requirements/backup/conf/backup.cron`: la tarea programada. Se copia
-  como `/etc/cron.d/backup`, sin extensión, porque `cron` ignora los ficheros
-  con punto en el nombre. Se ejecuta cada día a las 03:00 y redirige su salida a
-  `/proc/1/fd/1`, que es lo que hace que las trazas aparezcan en
-  `docker compose logs backup`.
-- `srcs/requirements/backup/tools/backup.sh`: el volcado. Usa `mysqldump` con
-  `--single-transaction` y `--quick`, comprime con `gzip` y aplica la retención.
-- Servicio `backup` en `srcs/docker-compose.yml`: `restart: always`,
-  `depends_on: mariadb`, red `inception_net` y el volumen `backup_data` montado
-  en `/backups`. No publica ningún puerto.
-
-#### El volumen separado
-
-`backup_data` es un volumen nombrado propio, no una carpeta dentro de
-`mariadb_data`. Es la decisión que da sentido al bonus: `make reset` borra los
-volúmenes del proyecto, y si las copias vivieran dentro del volumen de MariaDB se
-las llevaría por delante junto con la base. Al ser independiente, sobreviven al
-`reset` y sirven para restaurar después.
-
-#### Retención
-
-Cada copia se guarda como `/backups/<base>_<fecha-UTC>.sql.gz`. El script borra
-las que superan `BACKUP_RETENTION_DAYS` días, que vale 7 por defecto y se ajusta
-desde `srcs/.env`. Sin ese límite el volumen crecería sin control.
-
-#### Arranque y comprobación
-
-    # Levanta solo el servicio de copias, sin tocar el resto.
-    make backup_on
-
-    # Lanza un volcado inmediato, sin esperar a las 03:00.
-    make backup_now
-
-    # Lista las copias guardadas con su tamaño y su fecha.
-    make backup_ls
-
-El volcado deja tres trazas en el log: inicio, tamaño del fichero generado y
-retención aplicada. Un `.sql.gz` con tamaño distinto de cero es la prueba de que
-la copia existe.
-
-#### Restauración
-
-    # Restaura una copia concreta sobre la base de datos actual.
-    make backup_restore FILE=wordpress_20261216-021841.sql.gz
-
-El nombre exacto sale de `make backup_ls`. `mysqldump` incluye
-`--add-drop-table` por defecto, así que la restauración **borra y recrea** las
-tablas del volcado: no fusiona datos. Para una restauración limpia conviene parar
-antes con `make down` y levantar después con `make up`.
-
-#### Arranque y parada
-
-`make backup_on` enciende solo este contenedor; `make backup_off` lo para sin
-tocar el obligatorio ni los otros bonus, y las copias ya guardadas siguen en
-`backup_data`.
-
-
-
-
-
-
-
 

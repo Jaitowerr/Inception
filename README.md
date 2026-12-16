@@ -9,7 +9,7 @@
 ██║██║╚██╗██║██║     ██╔══╝  ██╔═══╝    ██║   ██║██║   ██║██║╚██╗██║
 ██║██║ ╚████║╚██████╗███████╗██║        ██║   ██║╚██████╔╝██║ ╚████║
 ╚═╝╚═╝  ╚═══╝ ╚═════╝╚══════╝╚═╝        ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
-   Un sueño dentro de un contenedor, dentro de una VM · aitorres
+   A dream within a container, within a VM · aitorres
 ```
 
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
@@ -23,51 +23,51 @@
 
 # Inception
 
-## Índice
+## Table of contents
 
-1. [Descripción](#1-descripción)
-2. [Arquitectura](#2-arquitectura)
-3. [Decisiones de diseño](#3-decisiones-de-diseño)
-4. [Instrucciones](#4-instrucciones)
-5. [Los servicios por dentro](#5-los-servicios-por-dentro)
-6. [Docker Compose y Makefile](#6-docker-compose-y-makefile)
+1. [Description](#1-description)
+2. [Architecture](#2-architecture)
+3. [Design decisions](#3-design-decisions)
+4. [Instructions](#4-instructions)
+5. [The services inside](#5-the-services-inside)
+6. [Docker Compose and Makefile](#6-docker-compose-and-makefile)
 7. [Bonus](#7-bonus)
-8. [Problemas que nos encontramos](#8-problemas-que-nos-encontramos)
-9. [Recursos y uso de IA](#9-recursos-y-uso-de-ia)
+8. [Problems we ran into](#8-problems-we-ran-into)
+9. [Resources and AI usage](#9-resources-and-ai-usage)
 
-Documentación adicional: [`USER_DOC.md`](USER_DOC.md) (para quien usa el sitio) y [`DEV_DOC.md`](DEV_DOC.md) (para quien lo mantiene).
+Additional documentation: [`USER_DOC.md`](USER_DOC.md) (for people who use the site) and [`DEV_DOC.md`](DEV_DOC.md) (for people who maintain it).
 
 ---
 
-## 1. Descripción
+## 1. Description
 
-Inception monta una infraestructura web pequeña con **Docker Compose** dentro de una **máquina virtual Debian**. Cada servicio va en su propio contenedor y cada imagen se construye con un Dockerfile escrito por mí: no se descarga ninguna imagen ya hecha de NGINX, WordPress o MariaDB, solo la base `debian:bookworm`.
+Inception sets up a small web infrastructure with **Docker Compose** inside a **Debian virtual machine**. Each service runs in its own container and each image is built from a Dockerfile written by me: no prebuilt NGINX, WordPress or MariaDB image is downloaded, only the `debian:bookworm` base.
 
-El resultado es un WordPress funcionando en `https://aitorres.42.fr`, con su base de datos, su panel de administración y sus datos intactos aunque se borren los contenedores.
+The result is a WordPress site running at `https://aitorres.42.fr`, with its database, its admin panel and its data intact even if the containers are deleted.
 
-### Qué hay montado
+### What is set up
 
-| Servicio | Imagen | Qué hace | Puerto en el host |
+| Service | Image | What it does | Host port |
 |---|---|---|---|
-| `nginx` | `nginx:1.0` | Único punto de entrada. HTTPS con TLS 1.2 y 1.3 | **443** |
-| `wordpress` | `wordpress:1.0` | WordPress ejecutado por PHP-FPM (sin NGINX dentro) | ninguno |
-| `mariadb` | `mariadb:1.0` | Base de datos de WordPress | ninguno |
+| `nginx` | `nginx:1.0` | Single entry point. HTTPS with TLS 1.2 and 1.3 | **443** |
+| `wordpress` | `wordpress:1.0` | WordPress run by PHP-FPM (no NGINX inside) | none |
+| `mariadb` | `mariadb:1.0` | WordPress database | none |
 
-Y alrededor:
+And around them:
 
-- Una red Docker propia, `inception_net`.
-- Dos volúmenes nombrados: `mariadb_data` (la base de datos) y `wordpress_data` (los archivos del sitio). Sus datos quedan en `/home/aitorres/data`.
-- Dos usuarios en WordPress: administrador `nimda_wp` (el nombre no puede contener "admin") y un usuario normal `aitorres_wd`.
-- Todos los contenedores se reinician solos si caen.
+- A dedicated Docker network, `inception_net`.
+- Two named volumes: `mariadb_data` (the database) and `wordpress_data` (the site files). Their data ends up in `/home/aitorres/data`.
+- Two WordPress users: the administrator `nimda_wp` (the name cannot contain "admin") and a regular user `aitorres_wd`.
+- All containers restart automatically if they go down.
 
-### Qué hay en el repositorio
+### What is in the repository
 
-Todo es de elaboración propia salvo la imagen base:
+Everything is self-made except the base image:
 
-- Un Dockerfile por servicio, su configuración (`conf/`) y su script de arranque (`tools/`).
-- `srcs/docker-compose.yml`, que lo une todo.
-- Un `Makefile` en la raíz que envuelve a Compose.
-- Esta documentación.
+- One Dockerfile per service, its configuration (`conf/`) and its startup script (`tools/`).
+- `srcs/docker-compose.yml`, which ties everything together.
+- A `Makefile` at the root that wraps Compose.
+- This documentation.
 
 ```
 .
@@ -76,7 +76,7 @@ Todo es de elaboración propia salvo la imagen base:
 ├── USER_DOC.md
 ├── DEV_DOC.md
 └── srcs/
-    ├── .env                      (local, no está en Git)
+    ├── .env                      (local, not in Git)
     ├── docker-compose.yml
     └── requirements/
         ├── mariadb/    Dockerfile · conf/60-override.cnf · tools/init-mariadb.sh
@@ -87,97 +87,97 @@ Todo es de elaboración propia salvo la imagen base:
 
 ---
 
-## 2. Arquitectura
+## 2. Architecture
 
 ```
-                    Navegador
+                    Browser
                         │  HTTPS :443
                         ▼
-┌─────────────────── VM Debian ────────────────────────────┐
-│  ┌────────────── red inception_net ──────────────────┐   │
+┌─────────────────── Debian VM ────────────────────────────┐
+│  ┌────────────── inception_net network ──────────────┐   │
 │  │                                                   │   │
 │  │   nginx ──── FastCGI :9000 ────► wordpress        │   │
 │  │     │                               │             │   │
-│  │     │ (solo lectura)                │ :3306       │   │
+│  │     │ (read-only)                   │ :3306       │   │
 │  │     ▼                               ▼             │   │
 │  │  wordpress_data ◄──────────────  mariadb          │   │
 │  │                                     │             │   │
 │  │                                mariadb_data       │   │
 │  └───────────────────────────────────────────────────┘   │
-│  data-root de Docker: /home/aitorres/data/docker         │
+│  Docker data-root: /home/aitorres/data/docker            │
 └──────────────────────────────────────────────────────────┘
 ```
 
-Cómo viaja una petición:
+How a request travels:
 
-1. El navegador llega al 443, que solo publica NGINX. NGINX termina el TLS.
-2. Si piden un archivo estático (imagen, CSS, JS), NGINX lo lee directamente del volumen de WordPress.
-3. Si piden un `.php`, NGINX se lo pasa por FastCGI a `wordpress:9000`.
-4. PHP-FPM ejecuta WordPress, que consulta a `mariadb:3306`.
-5. La respuesta vuelve por el mismo camino.
+1. The browser reaches port 443, which only NGINX publishes. NGINX terminates TLS.
+2. If a static file (image, CSS, JS) is requested, NGINX reads it directly from the WordPress volume.
+3. If a `.php` file is requested, NGINX passes it over FastCGI to `wordpress:9000`.
+4. PHP-FPM runs WordPress, which queries `mariadb:3306`.
+5. The response goes back the same way.
 
-Los contenedores se encuentran por **nombre de servicio** gracias al DNS interno de la red Docker; no hay ninguna IP escrita en ningún archivo. MariaDB y PHP-FPM no publican puertos: solo se alcanzan desde dentro de la red.
-
----
-
-## 3. Decisiones de diseño
-
-### Máquina virtual vs Docker
-
-| | Máquina virtual | Contenedor Docker |
-|---|---|---|
-| Qué aísla | Un sistema operativo completo, con su kernel | Un proceso, compartiendo el kernel del host |
-| Peso | Gigas | Decenas o cientos de MB |
-| Arranque | Minutos | Segundos |
-| Aislamiento | Más fuerte | Más ligero (namespaces y cgroups) |
-
-Aquí se usan las dos cosas: la VM es el entorno que exige el proyecto y donde corre Docker; dentro, cada servicio es un contenedor. La VM es el edificio y los contenedores son las salas.
-
-### Variables de entorno vs secrets
-
-| | Variables de entorno | Docker secrets |
-|---|---|---|
-| Cómo llegan al servicio | Como variables del proceso | Como archivos en `/run/secrets/` |
-| ¿Salen en `docker inspect`? | Sí | No |
-| Complejidad | Mínima | El script tiene que leer archivos |
-
-Uso variables de entorno cargadas desde `srcs/.env`, que está fuera de Git. Nunca hay contraseñas en un Dockerfile (lo escrito ahí queda grabado en la imagen), ni en los scripts, ni en el compose. Los secrets serían el siguiente paso en seguridad; aquí he preferido mantenerlo simple y legible.
-
-### Red Docker vs red del host
-
-Con `network: host` el contenedor usa directamente la red de la máquina: no hay aislamiento, se pisan los puertos y no hay nombres de servicio. Con una red Docker dedicada cada contenedor tiene su propia IP, se resuelven por nombre y solo sale al exterior lo que declaro en `ports:`. Por eso uso `inception_net`. `network: host` y `links` están prohibidos.
-
-### Volúmenes vs bind mounts
-
-| | Volumen nombrado | Bind mount |
-|---|---|---|
-| Quién gestiona la ruta | Docker | Yo, con una ruta del host |
-| Portabilidad | Alta | Depende de la estructura del host |
-| En este proyecto | Se usa para BD y WordPress | Prohibido para ellos |
-
-Para que los datos queden en `/home/aitorres/data` sin usar bind mounts, cambio el `data-root` de Docker a `/home/aitorres/data/docker`. Así los volúmenes nombrados acaban físicamente en `/home/aitorres/data/docker/volumes/`.
-
-### Otras decisiones
-
-- **`debian:bookworm` como base:** es la penúltima versión estable de Debian (la estable actual es la 13, trixie), como pide el proyecto.
-- **Etiqueta `1.0`, nunca `latest`**, y cada imagen se llama igual que su servicio.
-- **PHP-FPM escucha por TCP en el 9000**, no por socket Unix: un socket no se puede alcanzar desde otro contenedor.
-- **Scripts de arranque con `exec` al final:** el servicio real queda como PID 1, recibe las señales de parada y el contenedor vive mientras él viva. Nada de `tail -f`, `sleep infinity` ni bucles infinitos.
-- **Esperas con límite:** cuando un script espera a MariaDB lo hace con un máximo de 30 intentos y luego falla con un error claro.
+Containers find each other by **service name** thanks to the Docker network's internal DNS; no IP is written in any file. MariaDB and PHP-FPM do not publish ports: they can only be reached from inside the network.
 
 ---
 
-## 4. Instrucciones
+## 3. Design decisions
 
-### Requisitos
+### Virtual machine vs Docker
 
-- Una máquina virtual Debian (yo uso Debian 13 en VirtualBox, sin entorno gráfico).
-- Docker Engine y el plugin de Compose.
-- `make` y `git`.
+| | Virtual machine | Docker container |
+|---|---|---|
+| What it isolates | A whole operating system, with its own kernel | A process, sharing the host's kernel |
+| Size | Gigabytes | Tens or hundreds of MB |
+| Startup | Minutes | Seconds |
+| Isolation | Stronger | Lighter (namespaces and cgroups) |
 
-### Instalar Docker en Debian
+Both are used here: the VM is the environment the project requires and where Docker runs; inside it, each service is a container. The VM is the building and the containers are the rooms.
 
-Desde el repositorio oficial de Docker (los paquetes de Debian van por detrás):
+### Environment variables vs secrets
+
+| | Environment variables | Docker secrets |
+|---|---|---|
+| How they reach the service | As process variables | As files in `/run/secrets/` |
+| Shown by `docker inspect`? | Yes | No |
+| Complexity | Minimal | The script has to read files |
+
+I use environment variables loaded from `srcs/.env`, which is kept out of Git. There are never passwords in a Dockerfile (whatever is written there is baked into the image), nor in the scripts, nor in the compose file. Secrets would be the next step in security; here I preferred to keep it simple and readable.
+
+### Docker network vs host network
+
+With `network: host` the container uses the machine's network directly: there is no isolation, ports collide and there are no service names. With a dedicated Docker network each container has its own IP, they resolve by name and only what I declare in `ports:` is exposed. That is why I use `inception_net`. `network: host` and `links` are forbidden.
+
+### Volumes vs bind mounts
+
+| | Named volume | Bind mount |
+|---|---|---|
+| Who manages the path | Docker | Me, with a host path |
+| Portability | High | Depends on the host's structure |
+| In this project | Used for DB and WordPress | Forbidden for them |
+
+To keep the data in `/home/aitorres/data` without using bind mounts, I change Docker's `data-root` to `/home/aitorres/data/docker`. This way the named volumes end up physically in `/home/aitorres/data/docker/volumes/`.
+
+### Other decisions
+
+- **`debian:bookworm` as the base:** it is the penultimate stable Debian version (the current stable is 13, trixie), as the project requires.
+- **Tag `1.0`, never `latest`**, and each image is named the same as its service.
+- **PHP-FPM listens over TCP on 9000**, not on a Unix socket: a socket cannot be reached from another container.
+- **Startup scripts end with `exec`:** the real service becomes PID 1, receives stop signals and the container lives as long as it does. No `tail -f`, `sleep infinity` or infinite loops.
+- **Bounded waits:** when a script waits for MariaDB it does so with a maximum of 30 attempts and then fails with a clear error.
+
+---
+
+## 4. Instructions
+
+### Requirements
+
+- A Debian virtual machine (I use Debian 13 on VirtualBox, with no graphical environment).
+- Docker Engine and the Compose plugin.
+- `make` and `git`.
+
+### Installing Docker on Debian
+
+From Docker's official repository (Debian's packages lag behind):
 
 ```bash
 sudo apt update
@@ -191,11 +191,11 @@ sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin d
 sudo usermod -aG docker $USER
 ```
 
-Cierra sesión y vuelve a entrar para que el grupo `docker` se aplique, y comprueba con `docker run hello-world`.
+Log out and back in so the `docker` group takes effect, and check with `docker run hello-world`.
 
-### Guardar los datos en `/home/aitorres/data`
+### Storing the data in `/home/aitorres/data`
 
-Esto se hace en la máquina (no está en el repo) y **antes** del primer `make`:
+This is done on the machine (it is not in the repo) and **before** the first `make`:
 
 ```bash
 sudo systemctl stop docker docker.socket
@@ -205,205 +205,205 @@ sudo systemctl start docker
 docker info --format '{{.DockerRootDir}}'
 ```
 
-La última línea debe imprimir `/home/aitorres/data/docker`.
+The last line must print `/home/aitorres/data/docker`.
 
-### Crear el archivo `.env`
+### Creating the `.env` file
 
-El archivo `srcs/.env` no está en Git. Créalo con tus propios valores:
+The `srcs/.env` file is not in Git. Create it with your own values:
 
 ```env
-MYSQL_ROOT_PASSWORD=<contraseña_de_root>
+MYSQL_ROOT_PASSWORD=<root_password>
 MYSQL_DATABASE=wordpress
 MYSQL_USER=wpuser
-MYSQL_PASSWORD=<contraseña_del_usuario>
+MYSQL_PASSWORD=<user_password>
 ```
 
-Compose lo lee solo porque está junto al `docker-compose.yml`. Si falta una variable, se para con un mensaje claro.
+Compose reads it automatically because it sits next to `docker-compose.yml`. If a variable is missing, it stops with a clear message.
 
-### Configurar el dominio
+### Configuring the domain
 
-El dominio `aitorres.42.fr` tiene que apuntar a la máquina que sirve el sitio:
+The domain `aitorres.42.fr` has to point to the machine serving the site:
 
 ```bash
 echo "127.0.0.1 aitorres.42.fr" | sudo tee -a /etc/hosts
 ```
 
-### Construir y arrancar
+### Build and start
 
-Desde la raíz del repositorio:
+From the root of the repository:
 
 ```bash
 make
 ```
 
-Construye las tres imágenes, crea la red y los volúmenes y arranca todo. Comprueba que los tres contenedores están en `Up`:
+It builds the three images, creates the network and the volumes and starts everything. Check that the three containers are `Up`:
 
 ```bash
 make ps
 ```
 
-### Instalar WordPress (solo la primera vez)
+### Installing WordPress (first time only)
 
-Abre `https://aitorres.42.fr` (acepta el aviso del certificado autofirmado) y sigue el instalador:
+Open `https://aitorres.42.fr` (accept the self-signed certificate warning) and follow the installer:
 
-1. Idioma y título del sitio.
-2. Crea el administrador `nimda_wp`.
-3. En *Usuarios → Añadir nuevo*, crea `aitorres_wd` con perfil Suscriptor.
+1. Language and site title.
+2. Create the administrator `nimda_wp`.
+3. Under *Users → Add New*, create `aitorres_wd` with the Subscriber role.
 
-El panel de administración está en `https://aitorres.42.fr/wp-admin`.
+The admin panel is at `https://aitorres.42.fr/wp-admin`.
 
-### Comandos del Makefile
+### Makefile commands
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `make` / `make up` | Construye y arranca todo |
-| `make build` | Solo construye las imágenes |
-| `make down` | Para y elimina contenedores y red. **Conserva los datos** |
-| `make re` | `down` + reconstruir y arrancar. Conserva los datos |
-| `make ps` | Estado de los contenedores |
-| `make logs` | Logs en directo |
-| `make reset` | Como `down` pero **borra también los volúmenes**: se pierde la BD y los archivos de WordPress |
-| `make help` | Lista de comandos |
+| `make` / `make up` | Builds and starts everything |
+| `make build` | Only builds the images |
+| `make down` | Stops and removes containers and network. **Keeps the data** |
+| `make re` | `down` + rebuild and start. Keeps the data |
+| `make ps` | Container status |
+| `make logs` | Live logs |
+| `make reset` | Like `down` but **also deletes the volumes**: the DB and the WordPress files are lost |
+| `make help` | List of commands |
 
 ---
 
-## 5. Los servicios por dentro
+## 5. The services inside
 
 ### MariaDB
 
-**Dockerfile.** Parte de `debian:bookworm`, instala `mariadb-server` sin paquetes recomendados y limpia la caché de apt. Después **vacía `/var/lib/mysql`**: Debian lo preinicializa al instalar y, si se dejara, el script creería que ya hay datos y se saltaría la inicialización.
+**Dockerfile.** It starts from `debian:bookworm`, installs `mariadb-server` without recommended packages and cleans the apt cache. It then **empties `/var/lib/mysql`**: Debian pre-initializes it on install and, if left alone, the script would think data already exists and skip initialization.
 
-**`60-override.cnf`.** Debian trae `bind-address = 127.0.0.1`, que solo aceptaría conexiones desde dentro del propio contenedor. Este archivo pone `0.0.0.0` para que WordPress pueda conectar desde la red Docker, y `skip-name-resolve` para no hacer DNS en cada conexión. Se llama `60-` porque MariaDB lee los archivos en orden alfabético y gana el último: así se carga después del `50-server.cnf` de Debian y lo sobrescribe. Escuchar en `0.0.0.0` no lo expone al exterior porque Compose no publica el 3306.
+**`60-override.cnf`.** Debian ships `bind-address = 127.0.0.1`, which would only accept connections from inside the container itself. This file sets `0.0.0.0` so WordPress can connect from the Docker network, and `skip-name-resolve` to avoid DNS lookups on every connection. It is called `60-` because MariaDB reads files in alphabetical order and the last one wins: this way it loads after Debian's `50-server.cnf` and overrides it. Listening on `0.0.0.0` does not expose it to the outside because Compose does not publish 3306.
 
-**`init-mariadb.sh`** (es el `ENTRYPOINT`):
+**`init-mariadb.sh`** (it is the `ENTRYPOINT`):
 
-1. Comprueba que están las cuatro variables `MYSQL_*`; si falta alguna, el contenedor se para diciendo cuál.
-2. Si el volumen está vacío (primer arranque): inicializa la base de datos, arranca un servidor temporal sin red, crea la base de datos y el usuario con sus permisos, y apaga el temporal.
-3. Termina con `exec mysqld`, que queda como PID 1.
+1. Checks that the four `MYSQL_*` variables are present; if any is missing, the container stops and says which one.
+2. If the volume is empty (first start): initializes the database, starts a temporary server with no networking, creates the database and the user with their permissions, and shuts the temporary server down.
+3. Ends with `exec mysqld`, which becomes PID 1.
 
-La inicialización solo ocurre la primera vez. Por eso cambiar las contraseñas del `.env` después no afecta a una base de datos ya creada: hay que hacer `make reset`.
+Initialization only happens the first time. That is why changing the passwords in `.env` afterwards does not affect an already-created database: you have to run `make reset`.
 
 ### WordPress + PHP-FPM
 
-**Dockerfile.** Instala PHP-FPM y las extensiones que WordPress necesita (`php-mysql`, `php-curl`, `php-gd`, `php-mbstring`, `php-xml`, `php-zip`), más `curl` para descargar WordPress. No lleva NGINX.
+**Dockerfile.** It installs PHP-FPM and the extensions WordPress needs (`php-mysql`, `php-curl`, `php-gd`, `php-mbstring`, `php-xml`, `php-zip`), plus `curl` to download WordPress. It contains no NGINX.
 
-**`www.conf`.** Configura el pool de PHP-FPM: los workers corren como `www-data`, escuchan por TCP en `0.0.0.0:9000` y usan `pm = dynamic` con sus cuatro límites (con ese modo son obligatorios). Ojo con los comentarios: en los archivos de PHP solo comenta `;`; un `#` rompe el arranque.
+**`www.conf`.** It configures the PHP-FPM pool: workers run as `www-data`, listen over TCP on `0.0.0.0:9000` and use `pm = dynamic` with its four limits (they are mandatory in that mode). Watch out for comments: in PHP files only `;` starts a comment; a `#` breaks startup.
 
-**`init-wordpress.sh`** (es el `ENTRYPOINT`):
+**`init-wordpress.sh`** (it is the `ENTRYPOINT`):
 
-1. Comprueba las variables `DB_*`.
-2. Si no hay WordPress en el volumen, lo descarga y lo extrae.
-3. Si no existe `wp-config.php`, lo genera con las credenciales de las variables.
-4. Ajusta permisos para `www-data`.
-5. Espera a MariaDB con un máximo de 30 intentos.
-6. Termina con `exec php-fpm8.2 -F`, que queda como PID 1.
+1. Checks the `DB_*` variables.
+2. If there is no WordPress in the volume, downloads and extracts it.
+3. If `wp-config.php` does not exist, generates it with the credentials from the variables.
+4. Adjusts permissions for `www-data`.
+5. Waits for MariaDB with a maximum of 30 attempts.
+6. Ends with `exec php-fpm8.2 -F`, which becomes PID 1.
 
 ### NGINX
 
-**Dockerfile.** Instala NGINX y OpenSSL, y genera durante el build un certificado autofirmado para `aitorres.42.fr` (clave sin contraseña, para que NGINX arranque solo, válido un año). Borra el sitio por defecto de Debian para que nada escuche en el puerto 80, y arranca con `daemon off;` para quedarse en primer plano.
+**Dockerfile.** It installs NGINX and OpenSSL, and during the build generates a self-signed certificate for `aitorres.42.fr` (key without a passphrase, so NGINX starts on its own, valid for one year). It deletes Debian's default site so nothing listens on port 80, and starts with `daemon off;` to stay in the foreground.
 
-**`inception.conf`.** Escucha solo en el 443 con TLS 1.2 y 1.3. Sirve los archivos del sitio desde el volumen de WordPress (montado en solo lectura) y manda los `.php` a `wordpress:9000`. El `try_files` hace que cualquier ruta que no sea un archivo real se la pase a `index.php`, que es lo que hace funcionar los enlaces permanentes de WordPress.
+**`inception.conf`.** It listens only on 443 with TLS 1.2 and 1.3. It serves the site files from the WordPress volume (mounted read-only) and sends `.php` requests to `wordpress:9000`. The `try_files` directive hands any path that is not a real file to `index.php`, which is what makes WordPress permalinks work.
 
-El certificado es autofirmado, así que el navegador avisará de que no se fía. Es lo esperado en un entorno de pruebas: la conexión va cifrada igualmente.
+The certificate is self-signed, so the browser will warn that it does not trust it. This is expected in a test environment: the connection is still encrypted.
 
 ---
 
-## 6. Docker Compose y Makefile
+## 6. Docker Compose and Makefile
 
 ### `docker-compose.yml`
 
-Cada servicio se define con:
+Each service is defined with:
 
-- `build:` la carpeta de su Dockerfile e `image:` su nombre y etiqueta.
+- `build:` the folder of its Dockerfile and `image:` its name and tag.
 - `restart: always`.
-- `environment:` con variables sacadas del `.env` (con `${VAR:?mensaje}`, que aborta si falta alguna).
-- `volumes:` y `networks:`.
-- `depends_on:` para el orden de arranque: MariaDB, luego WordPress, luego NGINX. Ojo, solo ordena el arranque, no espera a que el servicio esté listo; de esperar se encargan los scripts.
+- `environment:` with variables taken from `.env` (using `${VAR:?message}`, which aborts if one is missing).
+- `volumes:` and `networks:`.
+- `depends_on:` for the startup order: MariaDB, then WordPress, then NGINX. Note that it only orders the start, it does not wait for the service to be ready; the scripts take care of waiting.
 
-Solo NGINX tiene `ports: "443:443"`. Compose añade el nombre de proyecto (`srcs`) como prefijo, así que los recursos aparecen en Docker como `srcs_inception_net`, `srcs_mariadb_data`, `srcs_wordpress_data`, etc.
+Only NGINX has `ports: "443:443"`. Compose adds the project name (`srcs`) as a prefix, so resources show up in Docker as `srcs_inception_net`, `srcs_mariadb_data`, `srcs_wordpress_data`, etc.
 
-Las credenciales viajan así: Compose lee `srcs/.env`, sustituye cada `${VARIABLE}` y se la pasa al contenedor como variable de entorno; el script la lee y la usa. Los Dockerfiles nunca ven el `.env`, por eso no hay contraseñas dentro de las imágenes.
+Credentials travel like this: Compose reads `srcs/.env`, substitutes each `${VARIABLE}` and passes it to the container as an environment variable; the script reads it and uses it. The Dockerfiles never see `.env`, which is why there are no passwords inside the images.
 
 ### `Makefile`
 
-Todo se ejecuta desde la raíz y envuelve a `docker compose -f srcs/docker-compose.yml`. No hay `clean`/`fclean`: el destructivo se llama `reset` para que quede claro que borra datos.
+Everything runs from the root and wraps `docker compose -f srcs/docker-compose.yml`. There is no `clean`/`fclean`: the destructive one is called `reset` so it is clear that it deletes data.
 
 ---
 
 ## 7. Bonus
 
-Cuatro servicios extra, cada uno con su Dockerfile y su contenedor. No tocan ninguna imagen del obligatorio y publican los puertos extra que el proyecto permite en el bonus.
+Four extra services, each with its own Dockerfile and container. They do not touch any image of the mandatory part and publish the extra ports the project allows for the bonus.
 
-| Servicio | Imagen | Para qué | Puerto en el host |
+| Service | Image | Purpose | Host port |
 |---|---|---|---|
-| `static` | `static:1.0` | Web estática en HTML | 8080 |
-| `ftp` | `ftp:1.0` | Servidor FTP sobre el volumen de WordPress | 21 y 21000-21010 |
-| `adminer` | `adminer:1.0` | Cliente web de MariaDB | 8081 |
-| `backup` | `backup:1.0` | Copias automáticas de la base de datos | ninguno |
+| `static` | `static:1.0` | Static HTML website | 8080 |
+| `ftp` | `ftp:1.0` | FTP server over the WordPress volume | 21 and 21000-21010 |
+| `adminer` | `adminer:1.0` | Web client for MariaDB | 8081 |
+| `backup` | `backup:1.0` | Automatic database backups | none |
 
-### Variables extra del `.env`
+### Extra `.env` variables
 
 ```env
 FTP_USER=ftpuser
-FTP_PASSWORD=<contraseña_ftp>
+FTP_PASSWORD=<ftp_password>
 FTP_PASV_ADDRESS=127.0.0.1
 BACKUP_RETENTION_DAYS=7
 ```
 
-`FTP_PASV_ADDRESS` y `BACKUP_RETENTION_DAYS` son opcionales (esos son sus valores por defecto).
+`FTP_PASV_ADDRESS` and `BACKUP_RETENTION_DAYS` are optional (those are their default values).
 
-### Sitio estático
+### Static site
 
-Una web estática (un `index.html`) servida por NGINX en un contenedor aparte. No lleva PHP, ni WordPress, ni base de datos, ni TLS, ni volúmenes: NGINX devuelve siempre el mismo archivo. Escucha en el 80 del contenedor y Compose lo publica en el 8080.
+A static website (an `index.html`) served by NGINX in a separate container. It has no PHP, no WordPress, no database, no TLS and no volumes: NGINX always returns the same file. It listens on the container's port 80 and Compose publishes it on 8080.
 
 ```bash
 curl -I http://127.0.0.1:8080
 ```
 
-Para cambiar el puerto (por ejemplo al 4444), edita el `ports:` del servicio `static` a `"4444:80"` y haz `make re`.
+To change the port (for example to 4444), edit the `ports:` of the `static` service to `"4444:80"` and run `make re`.
 
 ### FTP
 
-Un servidor `vsftpd` cuya raíz **es** la raíz de WordPress: lo que subes por FTP aparece en el sitio, y lo que hay en el sitio lo puedes bajar. Monta `wordpress_data` en lectura y escritura.
+A `vsftpd` server whose root **is** the WordPress root: what you upload over FTP shows up on the site, and what is on the site you can download. It mounts `wordpress_data` read-write.
 
-- Sin acceso anónimo; usuario enjaulado en su carpeta.
-- El FTP usa dos conexiones: control por el 21 y datos por otro puerto. En modo pasivo el servidor abre un puerto alto y se lo dice al cliente, por eso se publica el rango 21000-21010. La dirección que anuncia es `pasv_address` (por defecto `127.0.0.1`, se cambia con `FTP_PASV_ADDRESS` sin reconstruir la imagen).
-- Los archivos subidos quedan como `ftpuser` con permisos `644`: WordPress puede leerlos pero no reescribirlos. Los archivos de WordPress (`www-data`) no los puede borrar: el `DELE` responde `550`, que es lo correcto.
-- `docker compose logs ftp` sale vacío aunque funcione (vsftpd usa syslog); la prueba real es conectarse.
+- No anonymous access; the user is jailed in their folder.
+- FTP uses two connections: control on 21 and data on another port. In passive mode the server opens a high port and tells the client, which is why the range 21000-21010 is published. The address it announces is `pasv_address` (default `127.0.0.1`, changed with `FTP_PASV_ADDRESS` without rebuilding the image).
+- Uploaded files end up owned by `ftpuser` with `644` permissions: WordPress can read them but not rewrite them. WordPress files (`www-data`) cannot be deleted by it: `DELE` answers `550`, which is correct.
+- `docker compose logs ftp` is empty even when it works (vsftpd uses syslog); the real test is connecting.
 
-**Subir y bajar archivos** (desde la raíz del repo, en la máquina donde corre Docker):
+**Uploading and downloading files** (from the repo root, on the machine where Docker runs):
 
-| | Con `make` | Sin `make` |
+| | With `make` | Without `make` |
 |---|---|---|
-| Subir | `make ftp_env FILE=~/granjero.txt` | `curl -v --user ftpuser:<FTP_PASSWORD> -T ~/granjero.txt ftp://127.0.0.1/granjero.txt` |
-| Bajar | `make ftp_down FILE=wp-cron.php` | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/wp-cron.php -o ~/wp-cron.php` |
-| Listar | `make ftp_ls` | `curl -s --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/` |
-| Borrar | `make ftp_dele FILE=granjero.txt` | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/ -Q 'DELE granjero.txt'` |
+| Upload | `make ftp_env FILE=~/granjero.txt` | `curl -v --user ftpuser:<FTP_PASSWORD> -T ~/granjero.txt ftp://127.0.0.1/granjero.txt` |
+| Download | `make ftp_down FILE=wp-cron.php` | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/wp-cron.php -o ~/wp-cron.php` |
+| List | `make ftp_ls` | `curl -s --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/` |
+| Delete | `make ftp_dele FILE=granjero.txt` | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/ -Q 'DELE granjero.txt'` |
 
-`ftp_down` guarda el archivo en el directorio desde el que lanzas `make`.
+`ftp_down` saves the file in the directory from which you run `make`.
 
-**Comprobar que un archivo subido está en el sitio:**
+**Checking that an uploaded file is on the site:**
 
 ```bash
 docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
 curl -ks https://aitorres.42.fr/granjero.txt
 ```
 
-Si aparece por HTTPS es que está en el volumen y NGINX lo sirve como estático.
+If it shows up over HTTPS, it is in the volume and NGINX serves it as a static file.
 
 ### Adminer
 
-Cliente de base de datos en el navegador (alternativa ligera a phpMyAdmin): Apache + PHP + el paquete Debian `adminer`, en `http://127.0.0.1:8081`. No guarda nada ni monta volúmenes; es solo un cliente de MariaDB, así que si borras el contenedor no se pierde nada.
+A database client in the browser (a lightweight alternative to phpMyAdmin): Apache + PHP + the Debian `adminer` package, at `http://127.0.0.1:8081`. It stores nothing and mounts no volumes; it is just a MariaDB client, so if you delete the container nothing is lost.
 
-Para entrar:
+To log in:
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
-| Sistema | MySQL |
-| Servidor | `mariadb` (no `localhost`: sería el propio contenedor de Adminer) |
-| Usuario / contraseña / base de datos | Los `MYSQL_*` del `.env` |
+| System | MySQL |
+| Server | `mariadb` (not `localhost`: that would be the Adminer container itself) |
+| User / password / database | The `MYSQL_*` values from `.env` |
 
-El Dockerfile borra el `index.html` de bienvenida de Debian, porque Apache lo sirve antes que `index.php` y tapaba a Adminer.
+The Dockerfile deletes Debian's welcome `index.html`, because Apache serves it before `index.php` and it was covering Adminer.
 
 ```bash
 make adminer_on
@@ -412,59 +412,59 @@ make adminer_off
 
 ### Backup
 
-Un contenedor con `cron` y `mariadb-client` que hace un volcado de la base de datos cada día a las 03:00 y lo guarda comprimido (`.sql.gz`) en su **propio volumen**, `backup_data`.
+A container with `cron` and `mariadb-client` that dumps the database every day at 03:00 and stores it compressed (`.sql.gz`) in its **own volume**, `backup_data`.
 
-¿Por qué un volumen aparte? Porque `make reset` borra los volúmenes del proyecto: si las copias estuvieran dentro del volumen de MariaDB, desaparecerían con él. Así sobreviven y sirven para restaurar. Las copias más antiguas de `BACKUP_RETENTION_DAYS` días (7 por defecto) se borran solas.
+Why a separate volume? Because `make reset` deletes the project's volumes: if the copies were inside the MariaDB volume, they would disappear with it. This way they survive and can be used to restore. Copies older than `BACKUP_RETENTION_DAYS` days (7 by default) are deleted automatically.
 
-Detalle técnico: `cron` no hereda las variables de entorno del contenedor, así que el `entrypoint.sh` escribe las credenciales en `/etc/backup.env` (permisos `0600`) y lo carga la tarea programada.
+Technical detail: `cron` does not inherit the container's environment variables, so `entrypoint.sh` writes the credentials to `/etc/backup.env` (permissions `0600`) and the scheduled task loads it.
 
 ```bash
 make backup_on
 make backup_now
 make backup_ls
-make backup_restore FILE=<nombre>.sql.gz
+make backup_restore FILE=<name>.sql.gz
 make backup_off
 ```
 
-Restaurar borra y recrea las tablas del volcado, no fusiona datos.
+Restoring drops and recreates the dump's tables; it does not merge data.
 
 ---
 
-## 8. Problemas que nos encontramos
+## 8. Problems we ran into
 
-| Síntoma | Causa | Solución |
+| Symptom | Cause | Solution |
 |---|---|---|
-| `tar: /var/www: Cannot open` | Ningún paquete crea ese directorio | `mkdir -p /var/www` antes de extraer |
-| `unexpected END_OF_LINE` en `www.conf` | Comentarios con `#` en un archivo de PHP | Usar `;` (en MariaDB sí vale `#`) |
-| `Access denied for user 'wpuser'` | La contraseña enviada no es la guardada: el `.env` solo se aplica en el primer arranque | Revisar el `.env` o hacer `make reset` |
-| MariaDB se saltaba la inicialización | Debian preinicializa `/var/lib/mysql` al instalar | Vaciarlo en el Dockerfile |
-| Fallaba al arrancar por segunda vez | La inicialización se repetía | Meterla dentro del `if` del volumen vacío |
-| Error 500 en WordPress | Faltaba cargar `wp-settings.php` al final de `wp-config.php` | Añadir `ABSPATH` y el `require_once` |
-| Contenedores en `Exited (255)` tras apagar | La VM se apagó con ellos en marcha | `restart: always` |
-| Un cambio no se aplica | La imagen es una foto del momento del build | Editar y `make re` |
-| Adminer muestra la página de Debian | `index.html` se sirve antes que `index.php` | Borrarlo en el Dockerfile |
-| FTP conecta pero se cuelga al transferir | El cliente no alcanza la IP pasiva anunciada | Ajustar `FTP_PASV_ADDRESS` |
+| `tar: /var/www: Cannot open` | No package creates that directory | `mkdir -p /var/www` before extracting |
+| `unexpected END_OF_LINE` in `www.conf` | Comments with `#` in a PHP file | Use `;` (in MariaDB `#` is fine) |
+| `Access denied for user 'wpuser'` | The password sent is not the stored one: `.env` is only applied on the first start | Check `.env` or run `make reset` |
+| MariaDB skipped initialization | Debian pre-initializes `/var/lib/mysql` on install | Empty it in the Dockerfile |
+| Failed on the second start | Initialization was repeated | Put it inside the empty-volume `if` |
+| Error 500 in WordPress | `wp-settings.php` was not loaded at the end of `wp-config.php` | Add `ABSPATH` and the `require_once` |
+| Containers in `Exited (255)` after shutdown | The VM was powered off with them running | `restart: always` |
+| A change is not applied | The image is a snapshot of the moment of the build | Edit and `make re` |
+| Adminer shows the Debian page | `index.html` is served before `index.php` | Delete it in the Dockerfile |
+| FTP connects but hangs on transfer | The client cannot reach the announced passive IP | Adjust `FTP_PASV_ADDRESS` |
 
 ---
 
-## 9. Recursos y uso de IA
+## 9. Resources and AI usage
 
-### Documentación
+### Documentation
 
-- [Docker](https://docs.docker.com/) y [referencia del Dockerfile](https://docs.docker.com/reference/dockerfile/)
-- [Buenas prácticas de Dockerfile](https://docs.docker.com/build/building/best-practices/)
+- [Docker](https://docs.docker.com/) and [Dockerfile reference](https://docs.docker.com/reference/dockerfile/)
+- [Dockerfile best practices](https://docs.docker.com/build/building/best-practices/)
 - [Docker Compose](https://docs.docker.com/compose/)
 - [Debian](https://www.debian.org/doc/)
 - [NGINX](https://nginx.org/en/docs/)
 - [MariaDB](https://mariadb.com/kb/en/documentation/)
-- [PHP-FPM](https://www.php.net/manual/es/install.fpm.configuration.php)
+- [PHP-FPM](https://www.php.net/manual/en/install.fpm.configuration.php)
 - [WordPress](https://developer.wordpress.org/)
 - [OpenSSL](https://docs.openssl.org/)
 - [vsftpd](https://security.appspot.com/vsftpd.html)
 
-### Uso de IA
+### AI usage
 
-Usé un asistente de IA para entender conceptos de Docker, revisar los Dockerfiles y scripts contra el enunciado, depurar errores (comentarios en PHP-FPM, modo pasivo del FTP, reinicio de contenedores) y ordenar esta documentación. Todo el código lo escribí, lo probé y lo entendí yo en la VM antes de incluirlo.
+I used an AI assistant to understand Docker concepts, review the Dockerfiles and scripts against the subject, debug errors (PHP-FPM comments, FTP passive mode, container restarts) and organize this documentation. I wrote, tested and understood all the code myself in the VM before including it.
 
 
 <br><br><br><br><br><br><br><br><br><br><br>
@@ -473,337 +473,335 @@ Usé un asistente de IA para entender conceptos de Docker, revisar los Dockerfil
 
 # FTP (bonus)
 
-El bonus añade un servidor FTP en su propio contenedor para poder subir y bajar
-archivos del volumen de WordPress sin entrar en la máquina. Es el quinto
-servicio del proyecto y el único que escribe en `wordpress_data` desde fuera de
-WordPress.
+The bonus adds an FTP server in its own container so you can upload and download
+files from the WordPress volume without logging into the machine. It is the
+fifth service of the project and the only one that writes to `wordpress_data`
+from outside WordPress.
 
-#### Qué hace y por qué
+#### What it does and why
 
-El FTP es la vía cómoda para mover archivos a mano: subir una imagen, dejar un
-`.txt`, bajar una copia de un archivo del sitio. La clave está en que la raíz del
-FTP **es** la raíz de WordPress, así que lo que subes aparece en el sitio y lo
-que hay en el sitio lo puedes bajar. No hay una carpeta aparte que luego haya que
-copiar a mano.
+FTP is the convenient way to move files by hand: upload an image, drop a
+`.txt`, download a copy of a site file. The key is that the FTP root **is** the
+WordPress root, so what you upload appears on the site and what is on the site
+you can download. There is no separate folder that then has to be copied by hand.
 
-#### Cómo está construido
+#### How it is built
 
-- `srcs/requirements/ftp/Dockerfile`: imagen `ftp:1.0` sobre Debian Bookworm con
-  `vsftpd` instalado. Crea `/var/run/vsftpd/empty`, el directorio vacío que
-  vsftpd exige para el chroot, y copia la configuración y el script de arranque.
-  No contiene contraseñas.
-- `srcs/requirements/ftp/conf/vsftpd.conf`: configuración del servidor. Sin
-  acceso anónimo, con usuarios locales, escritura activada, usuario enjaulado en
-  su home y modo pasivo en el rango 21000–21010.
-- `srcs/requirements/ftp/conf/entrypoint.sh`: se ejecuta al arrancar. Comprueba
-  las credenciales, crea el usuario si no existe, le pone la contraseña, lo mete
-  en el grupo `www-data`, ajusta permisos del volumen, aplica la dirección pasiva
-  y lanza `vsftpd` como proceso principal.
-- Servicio `ftp` en `srcs/docker-compose.yml`: construye la imagen, publica los
-  puertos, monta `wordpress_data` en lectura y escritura, depende de `wordpress`
-  y usa `restart: always`.
+- `srcs/requirements/ftp/Dockerfile`: image `ftp:1.0` on Debian Bookworm with
+  `vsftpd` installed. It creates `/var/run/vsftpd/empty`, the empty directory
+  vsftpd requires for the chroot, and copies the configuration and the startup
+  script. It contains no passwords.
+- `srcs/requirements/ftp/conf/vsftpd.conf`: server configuration. No anonymous
+  access, with local users, write enabled, user jailed in their home and
+  passive mode in the range 21000–21010.
+- `srcs/requirements/ftp/conf/entrypoint.sh`: runs at startup. It checks the
+  credentials, creates the user if it does not exist, sets its password, adds it
+  to the `www-data` group, adjusts the volume permissions, applies the passive
+  address and launches `vsftpd` as the main process.
+- `ftp` service in `srcs/docker-compose.yml`: builds the image, publishes the
+  ports, mounts `wordpress_data` read-write, depends on `wordpress`
+  and uses `restart: always`.
 
-#### Puertos y modo pasivo
+#### Ports and passive mode
 
-El FTP usa dos conexiones: una de control por el puerto 21 y otra de datos. En
-modo pasivo el servidor abre un puerto alto y le dice al cliente a cuál
-conectarse, así que ese rango también tiene que estar publicado:
+FTP uses two connections: a control one on port 21 and a data one. In
+passive mode the server opens a high port and tells the client which one to
+connect to, so that range also has to be published:
 
-- `21`: canal de control.
-- `21000-21010`: canal de datos en modo pasivo.
+- `21`: control channel.
+- `21000-21010`: data channel in passive mode.
 
-El servidor anuncia una dirección IP en esa respuesta. Si anuncia una que el
-cliente no alcanza, la conexión de control funciona pero la transferencia se
-queda colgada. Por eso `vsftpd.conf` lleva `pasv_address=127.0.0.1` como valor
-por defecto y `entrypoint.sh` lo reescribe al arrancar si existe
-`FTP_PASV_ADDRESS`. Con eso la misma imagen sirve para probar en local y para
-conectarse desde fuera sin reconstruir nada.
+The server announces an IP address in that reply. If it announces one the
+client cannot reach, the control connection works but the transfer
+hangs. That is why `vsftpd.conf` carries `pasv_address=127.0.0.1` as the default
+value and `entrypoint.sh` rewrites it at startup if `FTP_PASV_ADDRESS` exists.
+With that, the same image works for local testing and for connecting from
+outside without rebuilding anything.
 
-#### Credenciales
+#### Credentials
 
-Las credenciales viven en `srcs/.env`, junto al compose:
+The credentials live in `srcs/.env`, next to the compose file:
 
-- `FTP_USER`: nombre del usuario FTP. Obligatoria.
-- `FTP_PASSWORD`: su contraseña. Obligatoria.
-- `FTP_PASV_ADDRESS`: dirección que el servidor anuncia para el canal de datos.
-  Opcional; si falta, se usa `127.0.0.1`.
+- `FTP_USER`: FTP user name. Required.
+- `FTP_PASSWORD`: its password. Required.
+- `FTP_PASV_ADDRESS`: address the server announces for the data channel.
+  Optional; if missing, `127.0.0.1` is used.
 
-Si faltan las dos obligatorias, el contenedor no arranca y el entrypoint lo dice
-con un mensaje claro. Las contraseñas no aparecen en el Dockerfile, ni en el
-compose, ni en la imagen.
+If either required variable is missing, the container does not start and the entrypoint says so
+with a clear message. The passwords do not appear in the Dockerfile, the
+compose file or the image.
 
-#### Dónde llegan los archivos
+#### Where files end up
 
-El contenedor monta el volumen `wordpress_data` en `/var/www/wordpress`, que es
-también el home del usuario FTP y su jaula. Un archivo subido por FTP acaba en la
-raíz del volumen, exactamente donde NGINX busca los archivos del sitio. Por eso
-un `granjero.txt` subido por FTP se puede abrir en el navegador en
-`https://aitorres.42.fr/granjero.txt`: NGINX lo sirve como archivo estático
-gracias a `try_files $uri` en `inception.conf`.
+The container mounts the `wordpress_data` volume at `/var/www/wordpress`, which is
+also the FTP user's home and jail. A file uploaded over FTP ends up in the
+root of the volume, exactly where NGINX looks for the site files. That is why a
+`granjero.txt` uploaded over FTP can be opened in the browser at
+`https://aitorres.42.fr/granjero.txt`: NGINX serves it as a static file
+thanks to `try_files $uri` in `inception.conf`.
 
-Los archivos que ya estaban en el volumen pertenecen a `www-data:www-data` con
-permisos `775`. Los que sube el FTP quedan como `ftpuser:ftpuser` con permisos
-`644`, porque `local_umask=022`. WordPress los puede leer, pero no reescribirlos.
+Files that were already in the volume belong to `www-data:www-data` with
+`775` permissions. Those uploaded by FTP end up as `ftpuser:ftpuser` with `644`
+permissions, because `local_umask=022`. WordPress can read them but not rewrite them.
 
-#### Arranque y comprobación
+#### Start and check
 
-Desde la raíz del repositorio:
+From the root of the repository:
 
     docker compose -f srcs/docker-compose.yml up -d ftp
     docker compose -f srcs/docker-compose.yml ps
 
-El contenedor `srcs-ftp-1` debe aparecer en estado `Up` con el 21 y el rango
-21000-21010 publicados. `docker compose logs ftp` sale vacío aunque todo
-funcione: vsftpd registra por syslog y el contenedor no lleva demonio syslog, así
-que la prueba real es conectarse, no mirar los logs.
+The `srcs-ftp-1` container must show as `Up` with 21 and the range
+21000-21010 published. `docker compose logs ftp` is empty even when everything
+works: vsftpd logs through syslog and the container has no syslog daemon, so
+the real test is connecting, not looking at the logs.
 
-### PRUEBA
+### TEST
 
-Esta prueba mueve un archivo real desde el escritorio de la máquina anfitriona
-hasta el volumen de WordPress, comprueba que está dentro y lo vuelve a bajar.
+This test moves a real file from the host machine's desktop
+to the WordPress volume, checks that it is inside and downloads it again.
 
-#### 0. Por qué son dos tramos y no uno
+#### 0. Why it takes two legs and not one
 
-Aquí está el punto que más cuesta ver al principio. El FTP escucha en la VM,
-pero la VM está detrás de la NAT de VirtualBox, que solo reenvía dos puertos al
-anfitrión: el 2222 para SSH y el 443 para HTTPS. El 21 y el rango 21000-21010 no
-están reenviados, así que desde el escritorio del anfitrión no se llega al FTP.
+This is the point that is hardest to see at first. FTP listens on the VM,
+but the VM is behind VirtualBox's NAT, which only forwards two ports to the
+host: 2222 for SSH and 443 for HTTPS. Port 21 and the range 21000-21010 are
+not forwarded, so FTP cannot be reached from the host's desktop.
 
-De ahí que el transporte se parta en dos tramos con dos herramientas distintas:
+Hence the transport is split into two legs with two different tools:
 
-- **`scp` sobre el puerto 2222**: mueve el archivo entre el escritorio del
-  anfitrión y el home de la VM. Es el único puerto que la NAT deja pasar.
-- **`make` sobre el puerto 21**: mueve el archivo entre el home de la VM y el
-  volumen de WordPress. Aquí ya estamos dentro de la VM, donde el FTP sí es
-  alcanzable en `127.0.0.1`.
+- **`scp` over port 2222**: moves the file between the host's desktop and the
+  VM's home. It is the only port the NAT lets through.
+- **`make` over port 21**: moves the file between the VM's home and the
+  WordPress volume. Here we are already inside the VM, where FTP is
+  reachable at `127.0.0.1`.
 
-Ninguna de las dos sustituye a la otra: `make` no puede hablar con el escritorio
-del anfitrión porque no lo alcanza, y `scp` no puede escribir en el volumen
-porque no conoce el FTP. Juntas cubren el trayecto completo.
+Neither replaces the other: `make` cannot talk to the host's desktop
+because it cannot reach it, and `scp` cannot write to the volume
+because it does not know FTP. Together they cover the whole path.
 
-#### 1. Preparar el archivo
+#### 1. Prepare the file
 
-En el escritorio de la máquina anfitriona. En el host de 42, que es Ubuntu:
+On the host machine's desktop. On the 42 host, which is Ubuntu:
 
-    # Crea el archivo de prueba con el contenido pedido.
+    # Create the test file with the requested content.
     printf 'granjero busca esposa\n' > ~/Desktop/granjero.txt
 
-    # Comprueba el contenido antes de enviarlo.
+    # Check the content before sending it.
     ls -l ~/Desktop/granjero.txt && cat ~/Desktop/granjero.txt
 
-En Windows, desde PowerShell:
+On Windows, from PowerShell:
 
-    # Set-Content es el equivalente a printf en PowerShell.
+    # Set-Content is the PowerShell equivalent of printf.
     Set-Content -Path "$env:USERPROFILE\Desktop\granjero.txt" -Value "granjero busca esposa"
 
-    # Comprueba que existe y enseña su contenido.
+    # Check that it exists and show its content.
     Get-Content "$env:USERPROFILE\Desktop\granjero.txt"
 
-Si el escritorio se llama `Escritorio`, cambia la ruta por `~/Escritorio/granjero.txt`.
+If the desktop folder is called `Escritorio`, change the path to `~/Escritorio/granjero.txt`.
 
-#### 2. Subir: del escritorio a la VM con scp
+#### 2. Upload: from the desktop to the VM with scp
 
-En el anfitrión. `-P` en mayúscula es el puerto; `-p` minúscula conserva fechas y
-no es lo que queremos aquí.
+On the host. Capital `-P` is the port; lowercase `-p` preserves dates and
+is not what we want here.
 
-    # Copia el archivo al home de la VM por el puerto 2222.
+    # Copy the file to the VM's home through port 2222.
     scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
 
-En Windows, la ruta local no admite `~`, porque PowerShell no la expande:
+On Windows, the local path does not accept `~`, because PowerShell does not expand it:
 
-    # $env:USERPROFILE se resuelve a C:\Users\aitor; el destino sí lleva ~ porque lo expande la VM.
+    # $env:USERPROFILE resolves to C:\Users\aitor; the destination does use ~ because the VM expands it.
     scp -P 2222 "$env:USERPROFILE\Desktop\granjero.txt" aitorres@127.0.0.1:~/
 
-Pide la contraseña del usuario `aitorres` de la VM y termina con
+It asks for the password of the VM's `aitorres` user and ends with
 `granjero.txt  100%`.
 
-#### 3. Subir: de la VM al volumen con make
+#### 3. Upload: from the VM to the volume with make
 
-En la VM, desde la raíz del repositorio. `FILE` lleva la ruta local del archivo;
-el nombre remoto sale solo, porque la receta se queda con `notdir`.
+On the VM, from the repository root. `FILE` carries the file's local path;
+the remote name comes out on its own, because the recipe keeps the `notdir`.
 
-    # Entra en la raíz del repo, que es donde vive el Makefile.
+    # Go to the repo root, where the Makefile lives.
     cd ~/Inception
 
-    # Sube al volumen el archivo que acaba de llegar al home.
+    # Upload to the volume the file that just arrived in the home.
     make ftp_env FILE=~/granjero.txt
 
-Termina con `226 Transfer complete` y los 48 bytes al `100%`.
+It ends with `226 Transfer complete` and the 48 bytes at `100%`.
 
-#### 4. Comprobar que está dentro
+#### 4. Check that it is inside
 
-    # Lo ve el contenedor FTP dentro del volumen, con dueño y permisos.
+    # The FTP container sees it inside the volume, with owner and permissions.
     docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
 
-    # Lo ve el contenedor de WordPress, que monta el mismo volumen.
+    # The WordPress container sees it, since it mounts the same volume.
     docker compose -f srcs/docker-compose.yml exec wordpress ls -l /var/www/wordpress/granjero.txt
 
-    # Lo sirve NGINX en el navegador, porque está en la raíz del sitio.
+    # NGINX serves it in the browser, because it is in the site root.
     curl -ks https://aitorres.42.fr/granjero.txt
 
-El `-k` de curl acepta el certificado autofirmado. En el navegador hay que pasar
-la advertencia de seguridad y se verá el texto `granjero busca esposa`. Que
-aparezca en la web es la prueba de que el archivo está en el volumen y no en una
-carpeta suelta del contenedor.
+curl's `-k` accepts the self-signed certificate. In the browser you have to get past
+the security warning and the text `granjero busca esposa` will show. Its
+appearing on the web is the proof that the file is in the volume and not in a
+loose folder of the container.
 
-Si el archivo se creó desde PowerShell, está en UTF-16 y hay que convertirlo para
-leerlo en la terminal:
+If the file was created from PowerShell, it is in UTF-16 and has to be converted to
+read it in the terminal:
 
-    # Convierte de UTF-16LE a UTF-8 solo si el archivo viene de Windows.
+    # Convert from UTF-16LE to UTF-8 only if the file comes from Windows.
     curl -ks https://aitorres.42.fr/granjero.txt | iconv -f UTF-16LE -t UTF-8
 
-El listado por FTP sirve para ver el volumen entero de un vistazo:
+The FTP listing lets you see the whole volume at a glance:
 
-    # Lista la raíz del volumen; granjero.txt debe salir con uid 1000 y 48 bytes.
+    # List the volume root; granjero.txt must show with uid 1000 and 48 bytes.
     make ftp_ls
 
-#### 5. Bajar: del volumen a la VM con make
+#### 5. Download: from the volume to the VM with make
 
-    # Baja wp-cron.php del volumen al directorio actual, que es la raíz del repo.
+    # Download wp-cron.php from the volume to the current directory, which is the repo root.
     make ftp_down FILE=wp-cron.php
 
-Termina con `226 Transfer complete` y los 5617 bytes al `100%`. Ojo: `ftp_down`
-guarda en el directorio desde el que lanzas make, así que el archivo cae en
-`~/Inception`, dentro del repo. Conviene borrarlo al terminar para no ensuciar
+It ends with `226 Transfer complete` and the 5617 bytes at `100%`. Careful: `ftp_down`
+saves in the directory from which you run make, so the file lands in
+`~/Inception`, inside the repo. It is advisable to delete it when finished so as not to dirty
 `git status`.
 
-#### 6. Bajar: de la VM al escritorio con scp
+#### 6. Download: from the VM to the desktop with scp
 
-En el anfitrión. El origen es `~/Inception`, no el home, por lo del paso
-anterior; el punto final es el directorio actual, que es el escritorio.
+On the host. The source is `~/Inception`, not the home, because of the
+previous step; the trailing dot is the current directory, which is the desktop.
 
-    # Trae el archivo de la VM al escritorio del anfitrión.
+    # Bring the file from the VM to the host's desktop.
     scp -P 2222 aitorres@127.0.0.1:~/Inception/wp-cron.php .
 
-En Windows, además, se comprueba el tamaño:
+On Windows, the size is also checked:
 
-    # El Length debe marcar 5617, el mismo que dio el SIZE del FTP.
+    # Length must read 5617, the same as the FTP SIZE gave.
     Get-Item .\wp-cron.php | Select-Object Name, Length
 
-#### 7. Certificar que el archivo no se corrompió
+#### 7. Certify that the file was not corrupted
 
-Un hash es una huella del contenido: si dos copias dan el mismo valor, son
-idénticas byte a byte. Se compara el original del volumen con la copia que
-acabó en el escritorio.
+A hash is a fingerprint of the content: if two copies give the same value, they are
+identical byte for byte. The original in the volume is compared with the copy that
+ended up on the desktop.
 
-En la VM:
+On the VM:
 
-    # Huella del archivo dentro del contenedor.
+    # Fingerprint of the file inside the container.
     docker compose -f srcs/docker-compose.yml exec ftp sha256sum /var/www/wordpress/wp-cron.php
 
-En el anfitrión Linux:
+On the Linux host:
 
-    # Huella de la copia local; debe coincidir con la anterior.
+    # Fingerprint of the local copy; it must match the previous one.
     sha256sum ~/Desktop/wp-cron.php
 
-En Windows:
+On Windows:
 
-    # Get-FileHash usa SHA256 por defecto.
+    # Get-FileHash uses SHA256 by default.
     Get-FileHash .\wp-cron.php -Algorithm SHA256
 
-Las dos líneas tienen que mostrar el mismo hash.
+Both lines must show the same hash.
 
-#### 8. Limpiar
+#### 8. Clean up
 
-    # Borra el archivo de prueba del volumen por FTP.
+    # Delete the test file from the volume over FTP.
     make ftp_dele FILE=granjero.txt
 
-    # Borra la copia que quedó dentro del repo.
+    # Delete the copy that remained inside the repo.
     rm -f ~/Inception/wp-cron.php
 
-    # Confirma que el volumen queda limpio: debe responder No such file or directory.
+    # Confirm the volume is clean: it must answer No such file or directory.
     docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
 
-`ftp_dele` solo puede borrar archivos de `ftpuser` (uid 1000), como
-`granjero.txt`. Los de WordPress son del uid 33 y el `DELE` sobre ellos responde
-`550 Delete operation failed`, que es el comportamiento correcto y demuestra que
-el usuario FTP no tiene permiso sobre el núcleo del sitio.
+`ftp_dele` can only delete files owned by `ftpuser` (uid 1000), such as
+`granjero.txt`. WordPress's are owned by uid 33 and `DELE` on them answers
+`550 Delete operation failed`, which is the correct behavior and shows that
+the FTP user has no permission over the core of the site.
 
-#### Alternativa: todo desde la VM con curl
+#### Alternative: everything from the VM with curl
 
-Si ya estás dentro de la VM, el tramo de `scp` sobra y se puede hacer todo con
-`curl`, que es lo que los targets de make ejecutan por debajo:
+If you are already inside the VM, the `scp` leg is unnecessary and everything can be done with
+`curl`, which is what the make targets run underneath:
 
-    # Sube un archivo del home al volumen.
-    curl -v --user 'ftpuser:CONTRASEÑA_FTP' -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
+    # Upload a file from the home to the volume.
+    curl -v --user 'ftpuser:FTP_PASSWORD' -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
 
-    # Baja un archivo del volumen al home.
-    curl -v --user 'ftpuser:CONTRASEÑA_FTP' ftp://127.0.0.1/wp-login.php -o ~/wp-login.php
+    # Download a file from the volume to the home.
+    curl -v --user 'ftpuser:FTP_PASSWORD' ftp://127.0.0.1/wp-login.php -o ~/wp-login.php
 
-    # Lista la raíz del volumen.
-    curl -s --user 'ftpuser:CONTRASEÑA_FTP' ftp://127.0.0.1/
+    # List the volume root.
+    curl -s --user 'ftpuser:FTP_PASSWORD' ftp://127.0.0.1/
 
-    # Borra un archivo del volumen con el comando DELE.
-    curl -v --user 'ftpuser:CONTRASEÑA_FTP' ftp://127.0.0.1/ -Q 'DELE granjero.txt'
+    # Delete a file from the volume with the DELE command.
+    curl -v --user 'ftpuser:FTP_PASSWORD' ftp://127.0.0.1/ -Q 'DELE granjero.txt'
 
-Sustituye `CONTRASEÑA_FTP` por el valor de `FTP_PASSWORD` de `srcs/.env`. Si
-prefieres interfaz gráfica, FileZilla sirve igual: host `127.0.0.1`, puerto `21`,
-usuario y contraseña del `.env`, y modo pasivo.
+Replace `FTP_PASSWORD` with the value of `FTP_PASSWORD` in `srcs/.env`. If you
+prefer a graphical interface, FileZilla works just as well: host `127.0.0.1`, port `21`,
+user and password from `.env`, and passive mode.
 
-#### Si algún día se abre el FTP al anfitrión
+#### If FTP is ever opened to the host
 
-El contenedor publica los puertos en la VM, pero desde el anfitrión hay que
-atravesar la NAT de VirtualBox. En la configuración de la VM, en Red, Avanzado,
-Reenvío de puertos, se añaden reglas TCP del host al invitado: host `21` hacia
-invitado `21`, y host `21000` hacia invitado `21000`, y así hasta `21010`. Si la
-versión de VirtualBox acepta rangos en el campo del puerto invitado, basta una
-regla para `21000-21010`. Con esas reglas y conectando a `127.0.0.1`,
-`pasv_address=127.0.0.1` es justo el valor correcto, porque el cliente abre el
-canal de datos contra `127.0.0.1:2100x` del anfitrión y la NAT lo lleva al
-invitado.
+The container publishes the ports on the VM, but from the host you have to
+go through VirtualBox's NAT. In the VM settings, under Network, Advanced,
+Port Forwarding, add TCP rules from host to guest: host `21` to
+guest `21`, and host `21000` to guest `21000`, and so on up to `21010`. If the
+VirtualBox version accepts ranges in the guest port field, a single
+rule for `21000-21010` is enough. With those rules and connecting to `127.0.0.1`,
+`pasv_address=127.0.0.1` is exactly the right value, because the client opens the
+data channel against the host's `127.0.0.1:2100x` and the NAT takes it to the
+guest.
 
-Si en lugar de NAT se usa adaptador puente y se conecta desde otra máquina, hay
-que definir `FTP_PASV_ADDRESS` con la IP de la VM en `srcs/.env` y recrear el
-contenedor.
+If instead of NAT you use a bridged adapter and connect from another machine,
+you have to set `FTP_PASV_ADDRESS` to the VM's IP in `srcs/.env` and recreate the
+container.
 
 
 
-PRUEBA PROPIA
+OWN TEST
 
-ENVIAR UN ARCHIVO:
-  Paso 1 — Crear el archivo en el escritorio de Ubuntu (host de 42)
+SENDING A FILE:
+  Step 1 — Create the file on the Ubuntu desktop (42 host)
   <!-- SHELL42%: -->
     printf 'granjero busca esposa\n' > ~/Desktop/granjero.txt
     ls -l ~/Desktop/granjero.txt && cat ~/Desktop/granjero.txt
 
-  Paso 2 — Copiar el archivo <!-- SHELL42%: -->
+  Step 2 — Copy the file <!-- SHELL42%: -->
     scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
     Windows: scp -P 2222 C:\Users\aitor\Desktop\granjero.txt aitorres@127.0.0.1:~/
-    <!-- metes contraseña user aitorres -->
+    <!-- enter the password of user aitorres -->
 
-  Paso 3 - Subir el archivo al volumen por FTP (VM)
-  <!-- En la VM -->
+  Step 3 - Upload the file to the volume over FTP (VM)
+  <!-- On the VM -->
     curl -v --user ftpuser:test-ftp-123 -T ~/granjero.txt ftp://127.0.0.1/granjero.txt
 
-  Paso 4 — Comprobar que está dentro del volumen <!-- En la VM -->
+  Step 4 — Check that it is inside the volume <!-- On the VM -->
     docker compose -f srcs/docker-compose.yml exec ftp ls -l /var/www/wordpress/granjero.txt
     curl -ks https://aitorres.42.fr/granjero.txt | iconv -f UTF-16LE -t UTF-8
 
-RECIBIR/DESCARGAR UN ARCHIVO
+RECEIVING/DOWNLOADING A FILE
 
-  Paso 1 - DESCARGAR UN ARCHIVO <!-- En la VM -->
+  Step 1 - DOWNLOAD A FILE <!-- On the VM -->
     curl -v --user ftpuser:test-ftp-123 ftp://127.0.0.1/wp-login.php -o ~/wp-login.php
 
-  Paso 2 — Traerlo de la VM a PC <!-- SHELL42%: -->
+  Step 2 — Bring it from the VM to the PC <!-- SHELL42%: -->
     scp -P 2222 aitorres@127.0.0.1:~/wp-login.php .
 
-  Paso 3 - Si quieres certificarlo
+  Step 3 - If you want to certify it
     sha256sum ~/wp-login.php
     docker compose -f srcs/docker-compose.yml exec ftp sha256sum /var/www/wordpress/wp-login.php
 
 
-PRUEBA PROPIA con make:
-Enviar:
-  <!-- EN PC -->
+OWN TEST with make:
+Send:
+  <!-- ON PC -->
   scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
-  <!-- EN VM -->
+  <!-- ON VM -->
    make ftp_env FILE=~/granjero.txt
 
-Recibir:
-  <!-- EN VM -->
+Receive:
+  <!-- ON VM -->
   make ftp_down FILE=wp-cron.php
-  <!-- EN PC -->
+  <!-- ON PC -->
   scp -P 2222 ~/Desktop/granjero.txt aitorres@127.0.0.1:~/
 
-Lo que ahcemos es con make descargar de wordpress o cargar y con scp de la VM a nuestro equipo
-
+What we do is use make to download from WordPress or upload to it, and scp to go from the VM to our machine.

@@ -1,320 +1,318 @@
 # DEV_DOC
 
-## Arquitectura
+## Architecture
 
-La infraestructura se ejecuta en una máquina virtual Debian y se gestiona con
-Docker Compose. Cada servicio se construye localmente desde su propio Dockerfile,
-sin imágenes oficiales de los servicios y sin etiqueta `latest`.
+The infrastructure runs on a Debian virtual machine and is managed with
+Docker Compose. Each service is built locally from its own Dockerfile,
+with no official service images and no `latest` tag.
 
-Servicios obligatorios:
+Mandatory services:
 
-- **NGINX**: entrada HTTPS en el puerto 443; sirve los archivos estáticos de
-  WordPress y reenvía las peticiones PHP a PHP-FPM.
-- **WordPress**: ejecuta PHP-FPM en el puerto 9000 y se conecta a MariaDB.
-- **MariaDB**: almacena la base de datos de WordPress. Su puerto no se publica
-  en el host.
+- **NGINX**: HTTPS entry on port 443; serves WordPress's static files and
+  forwards PHP requests to PHP-FPM.
+- **WordPress**: runs PHP-FPM on port 9000 and connects to MariaDB.
+- **MariaDB**: stores the WordPress database. Its port is not published
+  on the host.
 
-Servicios del bonus:
+Bonus services:
 
-- **static**: sitio estático servido por su propio NGINX en el puerto 80 del
-  contenedor, publicado en el 8080 del host. No usa PHP, ni base de datos, ni TLS,
-  ni volúmenes.
-- **ftp**: servidor vsftpd que da acceso de lectura y escritura al volumen de
-  WordPress por FTP, con canal de control en el 21 y canal de datos pasivo en el
-  rango 21000-21010.
+- **static**: static site served by its own NGINX on the container's port 80,
+  published on the host's 8080. It uses no PHP, no database, no TLS
+  and no volumes.
+- **ftp**: vsftpd server that gives read and write access to the WordPress
+  volume over FTP, with the control channel on 21 and the passive data channel in the
+  range 21000-21010.
 
-Los cinco servicios comparten la red Docker dedicada `inception_net`. Se
-descubren entre sí por nombre de servicio. No se usa `network: host` ni `links`.
+The five services share the dedicated Docker network `inception_net`. They
+discover each other by service name. `network: host` and `links` are not used.
 
-## Estructura
+## Structure
 
-- `Makefile`: comandos habituales del proyecto.
-- `srcs/docker-compose.yml`: definición de servicios, imágenes, red y volúmenes.
-- `srcs/.env`: variables locales del proyecto; no se versiona.
-- `srcs/requirements/mariadb/`: Dockerfile, configuración y script de inicialización.
-- `srcs/requirements/wordpress/`: Dockerfile, configuración PHP-FPM y script de inicio.
-- `srcs/requirements/nginx/`: Dockerfile, configuración TLS/NGINX y certificado.
-- `srcs/requirements/static/`: Dockerfile, `static.conf` e `index.html` del sitio estático.
-- `srcs/requirements/ftp/`: Dockerfile, `vsftpd.conf` y `entrypoint.sh` del servidor FTP.
+- `Makefile`: the project's usual commands.
+- `srcs/docker-compose.yml`: definition of services, images, network and volumes.
+- `srcs/.env`: local project variables; not versioned.
+- `srcs/requirements/mariadb/`: Dockerfile, configuration and initialization script.
+- `srcs/requirements/wordpress/`: Dockerfile, PHP-FPM configuration and startup script.
+- `srcs/requirements/nginx/`: Dockerfile, TLS/NGINX configuration and certificate.
+- `srcs/requirements/static/`: Dockerfile, `static.conf` and `index.html` of the static site.
+- `srcs/requirements/ftp/`: Dockerfile, `vsftpd.conf` and `entrypoint.sh` of the FTP server.
 
-## Configuración local
+## Local configuration
 
-Compose lee las variables de un archivo `.env` situado junto a
-`srcs/docker-compose.yml`, es decir `srcs/.env`. Ese archivo es local y no debe
-incluirse en Git. No escribas credenciales en Dockerfiles, scripts ni
-documentación.
+Compose reads the variables from a `.env` file located next to
+`srcs/docker-compose.yml`, that is `srcs/.env`. That file is local and must not be
+included in Git. Do not write credentials in Dockerfiles, scripts or
+documentation.
 
-Variables de MariaDB y WordPress:
+MariaDB and WordPress variables:
 
-- `MYSQL_ROOT_PASSWORD`: contraseña de la cuenta root de MariaDB.
-- `MYSQL_DATABASE`: nombre de la base de datos de WordPress.
-- `MYSQL_USER`: usuario de la base de datos.
-- `MYSQL_PASSWORD`: contraseña de ese usuario.
+- `MYSQL_ROOT_PASSWORD`: password of MariaDB's root account.
+- `MYSQL_DATABASE`: name of the WordPress database.
+- `MYSQL_USER`: database user.
+- `MYSQL_PASSWORD`: that user's password.
 
-Variables del servicio FTP:
+FTP service variables:
 
-- `FTP_USER`: nombre del usuario FTP. Obligatoria.
-- `FTP_PASSWORD`: contraseña de ese usuario. Obligatoria.
-- `FTP_PASV_ADDRESS`: dirección que el servidor anuncia para el canal de datos
-  pasivo. Opcional; si falta, se usa `127.0.0.1`.
+- `FTP_USER`: FTP user name. Required.
+- `FTP_PASSWORD`: that user's password. Required.
+- `FTP_PASV_ADDRESS`: address the server announces for the passive data
+  channel. Optional; if missing, `127.0.0.1` is used.
 
-Las variables obligatorias se declaran en el compose con `:?`, de modo que si
-falta alguna el arranque se detiene con un mensaje claro en lugar de levantar un
-contenedor a medias.
+Required variables are declared in the compose file with `:?`, so that if one is
+missing the startup stops with a clear message instead of bringing up a
+half-working container.
 
-## Construcción y ejecución
+## Build and run
 
-Desde la raíz del repositorio:
+From the root of the repository:
 
-- `make`: construye las imágenes y arranca los servicios.
-- `make build`: construye las imágenes sin arrancar los servicios.
-- `make ps`: muestra el estado de los contenedores.
-- `make logs`: sigue los registros de los servicios.
-- `make down`: elimina contenedores y red; conserva los volúmenes.
-- `make re`: elimina contenedores y red, reconstruye las imágenes y vuelve
-  a arrancar los servicios.
-- `make reset`: elimina también los volúmenes y sus datos. Después, hay que
-  arrancar de nuevo con `make up`.
-- `make help`: muestra la lista de targets disponibles.
+- `make`: builds the images and starts the services.
+- `make build`: builds the images without starting the services.
+- `make ps`: shows the containers' status.
+- `make logs`: follows the services' logs.
+- `make down`: removes containers and network; keeps the volumes.
+- `make re`: removes containers and network, rebuilds the images and starts
+  the services again.
+- `make reset`: also removes the volumes and their data. Afterwards, you have to
+  start again with `make up`.
+- `make help`: shows the list of available targets.
 
-**Atención:** `make reset` borra los datos persistentes de MariaDB y WordPress.
+**Warning:** `make reset` deletes the persistent data of MariaDB and WordPress.
 
-Para trabajar solo con un servicio del bonus, sin tocar el resto:
+To work with just one bonus service, without touching the rest:
 
-    # Levanta únicamente el FTP, sin recrear los demás contenedores.
+    # Bring up only FTP, without recreating the other containers.
     docker compose -f srcs/docker-compose.yml up -d ftp
 
-    # Levanta únicamente el sitio estático.
+    # Bring up only the static site.
     docker compose -f srcs/docker-compose.yml up -d static
 
-## Persistencia y red
+## Persistence and network
 
-Los volúmenes nombrados `mariadb_data` y `wordpress_data` conservan,
-respectivamente, la base de datos y los archivos de WordPress cuando se
-eliminan los contenedores. El proyecto usa el almacenamiento Docker de la VM;
-la ruta configurada para `data-root` es `/home/aitorres/data/docker`.
+The named volumes `mariadb_data` and `wordpress_data` preserve,
+respectively, the database and the WordPress files when the containers are
+removed. The project uses the VM's Docker storage; the path configured for
+`data-root` is `/home/aitorres/data/docker`.
 
-`wordpress_data` no lo usa un solo servicio:
+`wordpress_data` is not used by a single service:
 
-- `wordpress` lo monta en `/var/www/wordpress` con lectura y escritura, porque
-  es donde vive el sitio y donde WordPress escribe sus archivos.
-- `nginx` lo monta en la misma ruta en solo lectura (`:ro`), porque solo necesita
-  leerlos para servirlos.
-- `ftp` lo monta en la misma ruta con lectura y escritura, porque su función es
-  subir y bajar archivos de ese volumen.
+- `wordpress` mounts it at `/var/www/wordpress` with read and write access, because
+  that is where the site lives and where WordPress writes its files.
+- `nginx` mounts it at the same path read-only (`:ro`), because it only needs to
+  read the files to serve them.
+- `ftp` mounts it at the same path with read and write access, because its job is
+  to upload and download files from that volume.
 
-Que los tres apunten a la misma ruta es lo que hace que un archivo subido por FTP
-aparezca en el sitio sin copiar nada a mano.
+All three pointing to the same path is what makes a file uploaded over FTP
+show up on the site without copying anything by hand.
 
-## Puertos publicados
+## Published ports
 
-Solo se publican en el host los puertos de los servicios que deben ser
-alcanzables desde fuera:
+Only the ports of services that must be reachable from outside are published
+on the host:
 
-- `443`: NGINX, entrada HTTPS del sitio.
-- `8080`: sitio estático del bonus, hacia el puerto 80 de su contenedor.
-- `21`: canal de control del FTP.
-- `21000-21010`: canal de datos del FTP en modo pasivo.
+- `443`: NGINX, the site's HTTPS entry.
+- `8080`: bonus static site, towards port 80 of its container.
+- `21`: FTP control channel.
+- `21000-21010`: FTP data channel in passive mode.
 
-MariaDB (3306) y PHP-FPM (9000) no publican nada: solo son accesibles desde la
-red interna del proyecto.
+MariaDB (3306) and PHP-FPM (9000) publish nothing: they are only reachable from the
+project's internal network.
 
-El modo pasivo necesita su rango publicado porque el servidor abre un puerto alto
-para cada transferencia y le indica al cliente a cuál conectarse. Si ese rango no
-está accesible, la conexión de control funciona pero la transferencia se queda
-colgada. Por eso `vsftpd.conf` trae `pasv_address=127.0.0.1` como valor por
-defecto y `entrypoint.sh` lo reescribe al arrancar cuando existe
-`FTP_PASV_ADDRESS`, de forma que la misma imagen sirve para probar en local y para
-conectarse desde otra máquina.
+Passive mode needs its range published because the server opens a high port
+for each transfer and tells the client which one to connect to. If that range is
+not accessible, the control connection works but the transfer hangs. That is why `vsftpd.conf` carries `pasv_address=127.0.0.1` as the default
+value and `entrypoint.sh` rewrites it at startup when
+`FTP_PASV_ADDRESS` exists, so the same image works for local testing and for
+connecting from another machine.
 
-## TLS y dominio
+## TLS and domain
 
-El sitio se sirve en `https://aitorres.42.fr`. El certificado TLS es
-autofirmado y se genera al construir la imagen de NGINX; el navegador puede
-mostrar una advertencia de confianza. Para acceder desde otra máquina, el
-dominio debe resolver a la dirección de la VM.
+The site is served at `https://aitorres.42.fr`. The TLS certificate is
+self-signed and generated when building the NGINX image; the browser may
+show a trust warning. To access from another machine, the
+domain must resolve to the VM's address.
 
-El sitio estático no usa TLS: se sirve por HTTP en `http://127.0.0.1:8080`.
+The static site uses no TLS: it is served over HTTP at `http://127.0.0.1:8080`.
 
-## Verificación
+## Verification
 
-1. Ejecuta `make`.
-2. Ejecuta `make ps` y confirma que los cinco servicios están en estado `Up`:
-   `mariadb`, `wordpress`, `nginx`, `static` y `ftp`.
-3. Abre `https://aitorres.42.fr` y verifica que WordPress carga.
-4. Inicia sesión en `/wp-admin` con una cuenta de WordPress local.
-5. Abre `http://127.0.0.1:8080` y verifica que responde el sitio estático.
-6. Comprueba el FTP listando el volumen:
+1. Run `make`.
+2. Run `make ps` and confirm that the five services are in `Up` state:
+   `mariadb`, `wordpress`, `nginx`, `static` and `ftp`.
+3. Open `https://aitorres.42.fr` and verify that WordPress loads.
+4. Log in at `/wp-admin` with a local WordPress account.
+5. Open `http://127.0.0.1:8080` and verify that the static site responds.
+6. Check FTP by listing the volume:
 
-        # Lista la raíz del volumen con el usuario del bonus.
+        # List the volume root with the bonus user.
         curl --user "$FTP_USER:$FTP_PASSWORD" ftp://127.0.0.1/
 
-7. Para comprobar persistencia, ejecuta `make down` y luego `make`; confirma
-   que el sitio sigue instalado y los datos permanecen.
+7. To check persistence, run `make down` and then `make`; confirm
+   that the site is still installed and the data remains.
 
-   ## Bonus: Adminer
+## Bonus: Adminer
 
-Adminer es el cliente web de base de datos del bonus. Se construye localmente,
-como el resto, y se publica en el puerto `8081` del host hacia el `80` del
-contenedor.
+Adminer is the bonus's web database client. It is built locally,
+like the rest, and published on the host's port `8081` towards the container's `80`.
 
-### Estructura
+### Structure
 
-- `srcs/requirements/adminer/Dockerfile`: imagen `adminer:1.0` sobre
-  `debian:bookworm` con `apache2`, `libapache2-mod-php` y el paquete `adminer`.
-- `srcs/docker-compose.yml`: servicio `adminer`, con `restart: always`,
-  `depends_on: mariadb`, red `inception_net` y el mapeo `8081:80`.
+- `srcs/requirements/adminer/Dockerfile`: image `adminer:1.0` on
+  `debian:bookworm` with `apache2`, `libapache2-mod-php` and the `adminer` package.
+- `srcs/docker-compose.yml`: `adminer` service, with `restart: always`,
+  `depends_on: mariadb`, network `inception_net` and the `8081:80` mapping.
 
-### Decisiones de construcción
+### Build decisions
 
-Se usa Apache con `mod_php` y no NGINX porque Adminer es un único archivo PHP:
-con `mod_php` Apache lo ejecuta sin pool, sin `fastcgi_pass` y sin un segundo
-contenedor. NGINX necesitaría hablar con un PHP-FPM aparte, que es justo la
-complejidad que el bonus no aporta.
+Apache with `mod_php` is used rather than NGINX because Adminer is a single PHP file:
+with `mod_php` Apache runs it without a pool, without `fastcgi_pass` and without a second
+container. NGINX would need to talk to a separate PHP-FPM, which is exactly the
+complexity the bonus does not benefit from.
 
-El paquete Debian coloca el programa en `/usr/share/adminer/adminer.php`. El
-Dockerfile lo copia a `/var/www/html/index.php` y borra el `index.html` de
-bienvenida de Debian: `DirectoryIndex` resuelve `index.html` antes que
-`index.php`, así que sin ese borrado Apache servía su página de presentación y
-Adminer quedaba tapado. El síntoma era un `200 OK` con `Content-Length: 10701`,
-el tamaño de esa página.
+The Debian package places the program at `/usr/share/adminer/adminer.php`. The
+Dockerfile copies it to `/var/www/html/index.php` and deletes Debian's welcome
+`index.html`: `DirectoryIndex` resolves `index.html` before
+`index.php`, so without that deletion Apache served its welcome page and
+Adminer was covered. The symptom was a `200 OK` with `Content-Length: 10701`,
+the size of that page.
 
-También se fija `ServerName localhost` con `a2enconf` para que Apache no avise
-en cada arranque de que no puede resolver su propio nombre.
+`ServerName localhost` is also set with `a2enconf` so Apache does not warn
+on every start that it cannot resolve its own name.
 
-### Conexión
+### Connection
 
-El servidor que se escribe en el formulario es `mariadb`, el nombre del
-servicio en la red de Compose, nunca `localhost`. Las credenciales son
-`MYSQL_USER`, `MYSQL_PASSWORD` y `MYSQL_DATABASE` de `srcs/.env`; no se
-duplican en el Dockerfile ni en el compose. Adminer no monta volúmenes: es un
-cliente y todos los datos siguen en `mariadb_data`.
+The server typed in the form is `mariadb`, the service name in the Compose
+network, never `localhost`. The credentials are
+`MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE` from `srcs/.env`; they are not
+duplicated in the Dockerfile or the compose file. Adminer mounts no volumes: it is a
+client and all the data stays in `mariadb_data`.
 
-### Verificación
+### Verification
 
-1. `make ps` y confirmar que `srcs-adminer-1` está `Up` con `8081->80/tcp`.
-2. `curl -I http://127.0.0.1:8081` y comprobar `Server: Apache/2.4.72 (Debian)`
-   y las cookies `adminer_sid` y `adminer_key`.
-3. Abrir `http://127.0.0.1:8081` y entrar con servidor `mariadb`, el usuario y
-   la contraseña del `.env` y la base de datos `wordpress`.
-4. Confirmar que se listan las tablas `wp_*`.
+1. `make ps` and confirm that `srcs-adminer-1` is `Up` with `8081->80/tcp`.
+2. `curl -I http://127.0.0.1:8081` and check `Server: Apache/2.4.72 (Debian)`
+   and the `adminer_sid` and `adminer_key` cookies.
+3. Open `http://127.0.0.1:8081` and log in with server `mariadb`, the user and
+   password from `.env` and the database `wordpress`.
+4. Confirm that the `wp_*` tables are listed.
 
-### Diagnóstico
+### Troubleshooting
 
-- `docker compose logs adminer` sale vacío: Apache escribe en
-  `/var/log/apache2/` dentro del contenedor y no en la salida estándar. No es un
-  fallo.
-- `curl: (56) Recv failure` justo después de recrear el contenedor: Apache aún
-  estaba arrancando. Se repite la petición unos segundos después.
-- Desde otra máquina, el `8081` necesita su propia regla NAT en VirtualBox. La
-  regla aplicada en caliente con `controlvm natpf1` no se guarda en la
-  configuración de la VM; para que viaje en la OVA hay que añadirla con
-  `modifyvm --natpf1` con la VM apagada.
+- `docker compose logs adminer` is empty: Apache writes to
+  `/var/log/apache2/` inside the container and not to standard output. This is not a
+  failure.
+- `curl: (56) Recv failure` right after recreating the container: Apache was still
+  starting. Repeat the request a few seconds later.
+- From another machine, `8081` needs its own NAT rule in VirtualBox. The
+  rule applied live with `controlvm natpf1` is not saved in the VM's
+  configuration; for it to travel in the OVA it has to be added with
+  `modifyvm --natpf1` with the VM powered off.
 
 ### Makefile
 
-`make adminer_on` levanta solo el servicio y muestra la URL;
-`make adminer_off` lo para. Ambos siguen el mismo patrón que `static_on`,
-`static_off`, `ftp_on` y `ftp_off`.
+`make adminer_on` brings up only the service and shows the URL;
+`make adminer_off` stops it. Both follow the same pattern as `static_on`,
+`static_off`, `ftp_on` and `ftp_off`.
 
 
 ## Bonus: Backup
 
-Servicio de copias de seguridad de MariaDB. Se construye localmente, como el
-resto, y no publica ningún puerto: solo escribe en su volumen.
+MariaDB backup service. It is built locally, like the
+rest, and publishes no port: it only writes to its volume.
 
-### Estructura
+### Structure
 
-- `srcs/requirements/backup/Dockerfile`: imagen `backup:1.0` sobre
-  `debian:bookworm` con `mariadb-client` y `cron`.
-- `srcs/requirements/backup/conf/backup.cron`: tarea diaria, copiada a
-  `/etc/cron.d/backup` con permisos `0644` y propietario `root:root`.
-- `srcs/requirements/backup/tools/backup.sh`: volcado, compresión y retención.
-- `srcs/requirements/backup/tools/entrypoint.sh`: publica las credenciales y
-  arranca `cron` como proceso principal.
-- `srcs/docker-compose.yml`: servicio `backup`, con `restart: always`,
-  `depends_on: mariadb`, red `inception_net` y el volumen `backup_data`.
+- `srcs/requirements/backup/Dockerfile`: image `backup:1.0` on
+  `debian:bookworm` with `mariadb-client` and `cron`.
+- `srcs/requirements/backup/conf/backup.cron`: daily task, copied to
+  `/etc/cron.d/backup` with permissions `0644` and owner `root:root`.
+- `srcs/requirements/backup/tools/backup.sh`: dump, compression and retention.
+- `srcs/requirements/backup/tools/entrypoint.sh`: publishes the credentials and
+  starts `cron` as the main process.
+- `srcs/docker-compose.yml`: `backup` service, with `restart: always`,
+  `depends_on: mariadb`, network `inception_net` and the `backup_data` volume.
 
-### Decisiones de construcción
+### Build decisions
 
-`cron -f` es el PID 1 del contenedor. Es un demonio real en primer plano, no un
-bucle de espera, así que cumple la regla del subject y el contenedor vive
-mientras viva `cron`. Se comprueba con:
+`cron -f` is the container's PID 1. It is a real foreground daemon, not a
+wait loop, so it complies with the subject's rule and the container lives
+as long as `cron` does. It is checked with:
 
-    # Debe imprimir cron, no sh ni tail.
+    # It must print cron, not sh or tail.
     docker compose -f srcs/docker-compose.yml exec backup cat /proc/1/comm
 
-`cron` no hereda el entorno del contenedor, así que un `mysqldump` lanzado desde
-el crontab se quedaría sin credenciales. El entrypoint escribe
-`/etc/backup.env` con `umask 077` antes de ceder el control, y `backup.sh` lo
-carga con `set -a` y `.` al empezar. El fichero queda en `-rw------- root root`,
-de modo que solo root lo puede leer dentro del contenedor.
+`cron` does not inherit the container's environment, so a `mysqldump` launched from the
+crontab would be left without credentials. The entrypoint writes
+`/etc/backup.env` with `umask 077` before handing over control, and `backup.sh`
+loads it with `set -a` and `.` at the start. The file ends up as `-rw------- root root`,
+so only root can read it inside the container.
 
-El crontab se copia sin extensión porque `cron` descarta los ficheros de
-`/etc/cron.d` cuyo nombre contiene un punto. Con `backup.cron` en su sitio, la
-tarea no se ejecutaría nunca y no habría ningún error visible.
+The crontab is copied without an extension because `cron` discards files in
+`/etc/cron.d` whose name contains a dot. With `backup.cron` in place, the
+task would never run and there would be no visible error.
 
-La contraseña se pasa a `mysqldump` por `MYSQL_PWD` y no con `--password`, para
-que no aparezca en la lista de procesos del contenedor.
+The password is passed to `mysqldump` through `MYSQL_PWD` and not with `--password`, so
+it does not appear in the container's process list.
 
-`--single-transaction` da un volcado consistente sin bloquear las tablas, así que
-la copia no interrumpe el WordPress mientras se hace. `--quick` vuelca fila a
-fila en lugar de cargar la tabla entera en memoria. `--databases` incluye el
-`CREATE DATABASE` y el `USE`, de modo que la restauración no necesita crear la
-base a mano.
+`--single-transaction` gives a consistent dump without locking the tables, so
+the backup does not interrupt WordPress while it runs. `--quick` dumps
+row by row instead of loading the whole table into memory. `--databases` includes the
+`CREATE DATABASE` and the `USE`, so restoring does not need to create the
+database by hand.
 
 ### Variables
 
-Se leen de `srcs/.env`, junto al compose:
+They are read from `srcs/.env`, next to the compose file:
 
-- `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`: las mismas que usa WordPress.
-- `BACKUP_RETENTION_DAYS`: días de copias que se conservan. Opcional; por defecto
+- `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`: the same ones WordPress uses.
+- `BACKUP_RETENTION_DAYS`: days of backups to keep. Optional; default
   7.
 
-`MYSQL_HOST` se fija en el compose como `mariadb`, el nombre del servicio en la
-red. Las credenciales no aparecen en el Dockerfile, ni en el compose, ni en la
-imagen.
+`MYSQL_HOST` is set in the compose file as `mariadb`, the service name on the
+network. The credentials do not appear in the Dockerfile, the compose file or the
+image.
 
-### Volumen
+### Volume
 
-`backup_data` se monta en `/backups` y es independiente de `mariadb_data` a
-propósito: `make reset` hace `down -v` y borra los volúmenes del proyecto, y unas
-copias guardadas dentro del volumen de MariaDB desaparecerían con él.
+`backup_data` is mounted at `/backups` and is independent of `mariadb_data` on
+purpose: `make reset` runs `down -v` and deletes the project's volumes, and backups
+stored inside MariaDB's volume would disappear with it.
 
-### Verificación
+### Verification
 
-1. `make ps` y confirmar que `srcs-backup-1` está `Up` con la imagen `backup:1.0`.
-2. `docker compose -f srcs/docker-compose.yml exec backup cat /proc/1/comm` debe
-   imprimir `cron`.
+1. `make ps` and confirm that `srcs-backup-1` is `Up` with the image `backup:1.0`.
+2. `docker compose -f srcs/docker-compose.yml exec backup cat /proc/1/comm` must
+   print `cron`.
 3. `docker compose -f srcs/docker-compose.yml exec backup ls -l /etc/backup.env`
-   debe mostrar `-rw------- 1 root root`.
-4. `make backup_now` debe terminar con las tres trazas y un tamaño distinto de
-   cero.
-5. `make backup_ls` debe listar el `.sql.gz` con su fecha.
-6. Para comprobar que la tarea programada escribe en el log, reproducir su línea
-   a mano:
+   must show `-rw------- 1 root root`.
+4. `make backup_now` must finish with the three traces and a non-zero
+   size.
+5. `make backup_ls` must list the `.sql.gz` with its date.
+6. To check that the scheduled task writes to the log, reproduce its line
+   by hand:
 
-        # Misma redirección que usa backup.cron hacia el stdout del PID 1.
+        # Same redirection that backup.cron uses towards PID 1's stdout.
         docker compose -f srcs/docker-compose.yml exec backup sh -c '/usr/local/bin/backup.sh >> /proc/1/fd/1 2>&1'
 
-        # Ahora las trazas deben aparecer en el log del servicio.
+        # Now the traces must appear in the service log.
         docker compose -f srcs/docker-compose.yml logs --tail=20 backup
 
-### Diagnóstico
+### Troubleshooting
 
-- `docker compose logs backup` sale vacío tras `make backup_now`: no es un fallo.
-  `make backup_now` usa `exec`, y la salida de un `exec` va a la terminal, no al
-  stdout del PID 1. La tarea de `cron` sí escribe en el log porque su línea
-  redirige a `/proc/1/fd/1`.
-- El volcado existe pero está vacío: `backup.sh` comprueba el tamaño con `[ -s ]`
-  y aborta con `set -e`, así que un fallo de credenciales deja el error en el log
-  en lugar de un fichero válido a medias.
-- La restauración borra y recrea las tablas: `mysqldump` incluye
-  `--add-drop-table` por defecto. No es una fusión de datos.
+- `docker compose logs backup` is empty after `make backup_now`: it is not a failure.
+  `make backup_now` uses `exec`, and the output of an `exec` goes to the terminal, not to
+  PID 1's stdout. The `cron` task does write to the log because its line
+  redirects to `/proc/1/fd/1`.
+- The dump exists but is empty: `backup.sh` checks the size with `[ -s ]`
+  and aborts with `set -e`, so a credentials failure leaves the error in the log
+  instead of a half-valid file.
+- Restoring drops and recreates the tables: `mysqldump` includes
+  `--add-drop-table` by default. It is not a data merge.
 
 ### Makefile
 
-`make backup_on` levanta solo el servicio, `make backup_off` lo para,
-`make backup_now` lanza un volcado inmediato, `make backup_ls` lista las copias y
-`make backup_restore FILE=<copia>` restaura una concreta. Siguen el mismo patrón
-que `static_on`, `static_off`, `ftp_on`, `ftp_off`, `adminer_on` y `adminer_off`.
+`make backup_on` brings up only the service, `make backup_off` stops it,
+`make backup_now` runs an immediate dump, `make backup_ls` lists the backups and
+`make backup_restore FILE=<backup>` restores a specific one. They follow the same pattern
+as `static_on`, `static_off`, `ftp_on`, `ftp_off`, `adminer_on` and `adminer_off`.

@@ -110,6 +110,18 @@ adminer_off:
 	$(COMPOSE) stop adminer
 
 
+# Levanta el servicio de copias si estaba parado, sin tocar el resto del proyecto.
+backup_on:
+	$(INTRO)
+	$(COMPOSE) up -d backup
+	@echo "backup activo: la tarea diaria vuelve a las 03:00 (make backup_now para una copia inmediata)"
+
+# Para el servicio de copias; el contenedor queda detenido y el volumen intacto.
+backup_off:
+	$(INTRO)
+	$(COMPOSE) stop backup
+	@echo "backup detenido: las copias ya guardadas siguen en backup_data"
+	
 # Lanza un volcado inmediato sin esperar a la tarea diaria de las 03:00.
 backup_now:
 	$(INTRO)

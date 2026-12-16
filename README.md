@@ -1298,6 +1298,75 @@ Lo que ahcemos es con make descargar de wordpress o cargar y con scp de la VM a 
 
 
 
+### Adminer (bonus)
+
+El bonus añade un cliente de base de datos en el navegador, en su propio
+contenedor, para poder consultar y editar MariaDB sin entrar en la máquina ni
+escribir `mysql` en una consola. Es el sexto contenedor del proyecto y el único
+que habla con la base de datos desde fuera de WordPress.
+
+#### Qué hace y por qué
+
+Adminer es una aplicación PHP de un solo archivo que se sirve como una página
+web: se abre, se rellena un formulario con el servidor, el usuario, la
+contraseña y el nombre de la base de datos, y a partir de ahí se navega por las
+tablas, se lanzan consultas SQL y se exportan datos. Es la alternativa ligera a
+phpMyAdmin, que ocupa mucho más y trae más dependencias.
+
+La diferencia con el resto de servicios es que Adminer **no guarda nada**. No
+monta ningún volumen, no escribe en `wordpress_data` ni en `mariadb_data` y no
+participa en el camino de entrada del sitio. Es un cliente: lee y escribe en
+MariaDB a través de la red Docker, y si se borra el contenedor no se pierde
+información, porque la información siempre estuvo en el volumen de MariaDB.
+
+#### Cómo está construido
+
+- `srcs/requirements/adminer/Dockerfile`: imagen `adminer:1.0` sobre Debian
+  Bookworm con Apache, el módulo PHP para Apache y el paquete Debian `adminer`.
+  No contiene contraseñas.
+- El paquete instala el programa en `/usr/share/adminer/adminer.php`, y el
+  Dockerfile lo copia a `/var/www/html/index.php` para que se sirva al entrar en
+  la URL. Además borra el `/var/www/html/index.html` que Debian deja como página
+  de bienvenida, porque `DirectoryIndex` lo pone por delante de `index.php` y
+  tapaba a Adminer.
+- Apache escucha en el puerto 80 del contenedor y Compose lo publica en el 8081
+  del host, un puerto extra permitido por el subject para el bonus. Es el tercer
+  servidor web del proyecto y el único que no es NGINX, así que la cabecera
+  `Server: Apache` lo distingue de los demás.
+- Comparte la red `inception_net` y depende de `mariadb`, pero no necesita el
+  volumen de WordPress para nada.
+
+#### Cómo se conecta a la base de datos
+
+En el campo *Servidor* no vale `localhost`: Adminer vive en su propio
+contenedor, así que `localhost` sería él mismo. Hay que escribir `mariadb`, el
+nombre del servicio, que es como se resuelve dentro de la red de Compose. El
+usuario, la contraseña y el nombre de la base de datos son los `MYSQL_*` del
+archivo `srcs/.env`, los mismos que usa WordPress.
+
+La contraseña no se puede pasar por la URL: Adminer solo acepta por parámetros
+el servidor, el usuario y la base de datos, así que se pueden prerrellenar tres
+de los cinco campos y queda la contraseña por escribir. Es deliberado, porque
+una contraseña en la barra de direcciones acaba en el historial del navegador y
+en los registros de Apache.
+
+#### Verificación
+
+`curl -I http://127.0.0.1:8081` devuelve `200 OK` con `Server: Apache/2.4.72
+(Debian)`, las cookies `adminer_sid` y `adminer_key`, y una
+`Content-Security-Policy` con nonce, que son cabeceras de Adminer y no de la
+página de bienvenida de Debian. En el navegador aparece el formulario de acceso
+y, tras entrar con el servidor `mariadb` y las credenciales del `.env`, se ven
+las tablas de WordPress (`wp_posts`, `wp_users`, `wp_options` y el resto).
+
+#### Arranque y parada
+
+`make adminer_on` enciende solo este contenedor y muestra su URL;
+`make adminer_off` lo apaga sin tocar el obligatorio ni los otros bonus.
+
+
+
+
 
 
 

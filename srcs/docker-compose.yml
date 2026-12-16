@@ -1,224 +1,108 @@
-# Agrupa los contenedores que forman la infraestructura.
 services:
-  # Define el servicio de base de datos.
   mariadb:
-    # Construye la imagen usando el Dockerfile de esta carpeta.
     build: ./requirements/mariadb
-    # Da nombre y etiqueta a la imagen construida.
     image: mariadb:1.0
-    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
-    # Pasa al contenedor las variables necesarias para inicializar MariaDB.
     environment:
-      # Contraseña de la cuenta root.
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD}
-      # Nombre de la base de datos de WordPress.
       MYSQL_DATABASE: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE}
-      # Usuario de la base de datos de WordPress.
       MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER}
-      # Contraseña del usuario de WordPress.
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD}
-  # Conecta los datos de MariaDB al volumen persistente del proyecto.
     volumes:
-      # Monta el volumen de la base de datos en su directorio de datos.
       - mariadb_data:/var/lib/mysql
-    # Conecta MariaDB a la red del proyecto.
     networks:
-      # Red compartida con WordPress y NGINX.
       - inception_net
 
-  # Define el servicio de WordPress con PHP-FPM.
   wordpress:
-    # Construye la imagen usando el Dockerfile de WordPress.
     build: ./requirements/wordpress
-    # Da nombre y etiqueta a la imagen construida.
     image: wordpress:1.0
-    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
-    # Arranca MariaDB antes que WordPress.
     depends_on:
-      # Nombre del servicio del que depende.
       - mariadb
-    # Pasa a WordPress los datos de conexión que lee init-wordpress.sh.
     environment:
-      # Nombre de la base de datos, el mismo que creó MariaDB.
       DB_NAME: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE}
-      # Usuario de la base de datos, el mismo que creó MariaDB.
       DB_USER: ${MYSQL_USER:?Falta MYSQL_USER}
-      # Contraseña de ese usuario, sin escribirla en este archivo.
       DB_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD}
-      # Host de MariaDB: el nombre del servicio, que resuelve la red Docker.
       DB_HOST: mariadb
-    # Conecta los archivos de WordPress a un volumen persistente.
     volumes:
-      # Monta el volumen en la ruta donde WordPress guarda sus archivos.
       - wordpress_data:/var/www/wordpress
-    # Conecta WordPress a la red del proyecto.
     networks:
-      # Red compartida con MariaDB y NGINX.
       - inception_net
 
-# Define el servicio NGINX, único punto de entrada.
   nginx:
-    # Construye la imagen usando el Dockerfile de NGINX.
     build: ./requirements/nginx
-    # Da nombre y etiqueta a la imagen construida.
     image: nginx:1.0
-    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
-    # Arranca WordPress antes que NGINX.
     depends_on:
-      # Nombre del servicio del que depende.
       - wordpress
-    # Publica el puerto HTTPS: el único expuesto al exterior.
     ports:
-      # Puerto 443 del host hacia el 443 del contenedor.
       - "443:443"
-    # Da a NGINX acceso a los archivos de WordPress.
     volumes:
-      # Mismo volumen que WordPress, en solo lectura (:ro) como en las pruebas.
       - wordpress_data:/var/www/wordpress:ro
-    # Conecta NGINX a la red del proyecto.
     networks:
-      # Red compartida con WordPress y MariaDB.
       - inception_net
 
-# Define el servicio del sitio estático del bonus.
   static:
-    # Construye la imagen usando el Dockerfile de esta carpeta.
     build: ./requirements/static
-    # Da nombre y etiqueta a la imagen construida.
     image: static:1.0
-    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
-    # Publica el puerto del sitio estático: el bonus permite abrirlo.
     ports:
-      # Puerto 8080 del host hacia el 80 del contenedor.
       - "8080:80"
-    # Conecta el servicio a la red del proyecto.
     networks:
-      # Red compartida con el resto de servicios.
       - inception_net
 
-
-# Define el servicio Adminer para administrar MariaDB desde el navegador.
   adminer:
-    # Construye la imagen con el Dockerfile de esta carpeta.
     build: ./requirements/adminer
-    # Asigna una etiqueta fija a la imagen, sin usar latest.
     image: adminer:1.0
-    # Reinicia el contenedor automáticamente al reiniciar Docker.
     restart: always
-    # Espera a que MariaDB arranque antes de iniciar Adminer.
     depends_on:
-      # Nombre del servicio de base de datos en Compose.
       - mariadb
-    # Publica la interfaz web de Adminer en un puerto adicional del host.
     ports:
-      # Puerto 8081 del host hacia el puerto 80 del contenedor.
       - "8081:80"
-    # Conecta Adminer a la red privada para acceder a MariaDB.
     networks:
-      # Red compartida con MariaDB.
       - inception_net
 
-
-# Define el servicio FTP del bonus, apuntando al volumen de WordPress.
   ftp:
-    # Construye la imagen usando el Dockerfile de esta carpeta.
     build: ./requirements/ftp
-    # Da nombre y etiqueta a la imagen construida.
     image: ftp:1.0
-    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
-    # Arranca WordPress antes que el FTP, para que el volumen ya exista.
     depends_on:
-      # Nombre del servicio del que depende.
       - wordpress
-    # Pasa al contenedor las credenciales que lee entrypoint.sh.
     environment:
-      # Usuario FTP, definido en el .env local no versionado.
       FTP_USER: ${FTP_USER:?Falta FTP_USER}
-      # Contraseña FTP, definida en el .env local no versionado.
       FTP_PASSWORD: ${FTP_PASSWORD:?Falta FTP_PASSWORD}
-      # Dirección que el servidor anuncia para el canal de datos pasivo.
       FTP_PASV_ADDRESS: ${FTP_PASV_ADDRESS:-127.0.0.1}
     
-    # Publica el puerto de control y el rango pasivo del bonus.
     ports:
-      # Puerto 21 del host hacia el 21 del contenedor.
       - "21:21"
-      # Rango pasivo del host hacia el mismo rango del contenedor.
       - "21000-21010:21000-21010"
-    # Monta el volumen de WordPress en lectura y escritura.
     volumes:
-      # El mismo volumen que usan WordPress y NGINX, sin :ro para poder subir.
       - wordpress_data:/var/www/wordpress
-    # Conecta el servicio a la red del proyecto.
     networks:
-      # Red compartida con el resto de servicios.
       - inception_net
 
-# Define el servicio de copias de seguridad del bonus libre.
   backup:
-    # Construye la imagen usando el Dockerfile de esta carpeta.
     build: ./requirements/backup
-    # Da nombre y etiqueta a la imagen construida, sin latest.
     image: backup:1.0
-    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
     restart: always
-    # Arranca MariaDB antes que el servicio de copias.
     depends_on:
-      # Nombre del servicio del que depende.
       - mariadb
-    # Pasa al entrypoint las credenciales que volcará a /etc/backup.env.
     environment:
-      # Host de MariaDB: el nombre del servicio, que resuelve la red Docker.
       MYSQL_HOST: mariadb
-      # Nombre de la base a volcar, el mismo que creó MariaDB.
       MYSQL_DATABASE: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE}
-      # Usuario de la base, el mismo que usa WordPress.
       MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER}
-      # Contraseña de ese usuario, sin escribirla en este archivo.
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD}
-      # Días de copias que se conservan antes de borrar las antiguas.
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
-    # Conecta las copias a un volumen propio, separado del de MariaDB.
     volumes:
-      # Monta el volumen en la ruta donde backup.sh escribe los .sql.gz.
       - backup_data:/backups
-    # Conecta el servicio a la red del proyecto.
     networks:
-      # Red compartida con MariaDB, para poder alcanzarla por nombre.
       - inception_net
 
-# Declara los volúmenes nombrados que usan los servicios.
 volumes:
   mariadb_data:
   wordpress_data:
-  # Volumen de las copias: separado a propósito para que make reset no borre los volcados.
   backup_data:
 
-# Declara la red dedicada del proyecto.
 networks:
-  # Red compartida por los tres servicios.
   inception_net:
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

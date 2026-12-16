@@ -1,6 +1,3 @@
 SHELL=/bin/sh
-# Fija el intérprete de los comandos de este crontab, igual que el shebang del script.
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-# PATH explícito: cron arranca con un entorno mínimo y sin esto no encontraría mysqldump ni gzip.
 0 3 * * * root /usr/local/bin/backup.sh >> /proc/1/fd/1 2>&1
-# Cada día a las 03:00, como root, redirigiendo la salida al stdout del PID 1 para verla en docker compose logs.

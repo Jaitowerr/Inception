@@ -78,7 +78,7 @@ ftp_down:
 
 ftp_dele:
 	@test -n "$(FILE)" || { printf 'Usage: make ftp_dele FILE=<name>\n'; exit 1; }
-	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/' -Q 'DELE $(FILE)''
+	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/' -Q 'DELE $(FILE)'
 
 ftp_ls:
 	curl -s --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/'

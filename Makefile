@@ -1,5 +1,5 @@
 # Declara los targets como falsos para que make no los confunda con archivos del repo.
-.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_now backup_ls backup_restore
+.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_on backup_off backup_now backup_ls backup_restore backup_clean
 
 
 
@@ -121,7 +121,7 @@ backup_off:
 	$(INTRO)
 	$(COMPOSE) stop backup
 	@echo "backup detenido: las copias ya guardadas siguen en backup_data"
-	
+
 # Lanza un volcado inmediato sin esperar a la tarea diaria de las 03:00.
 backup_now:
 	$(INTRO)
@@ -133,11 +133,17 @@ backup_ls:
 	$(COMPOSE) exec backup ls -lh /backups
 
 # Restaura una copia concreta sobre la base de datos actual; borra las tablas que existan.
+# Restaura una copia concreta del volumen; el nombre se pasa como valor de FILE.
 backup_restore:
-	$(INTRO)
-	@test -n "$(FILE)" || { echo "Uso: make backup_restore FILE=<copia.sql.gz>  (mira make backup_ls)"; exit 1; }
+	@test -n "$(FILE)" || { printf 'Uso: make backup_restore FILE=<copia.sql.gz>\n'; exit 1; }
 	$(COMPOSE) exec -T backup sh -c 'set -a; . /etc/backup.env; set +a; gunzip -c /backups/$(FILE) | MYSQL_PWD="$$MYSQL_PASSWORD" mysql --host="$$MYSQL_HOST" --user="$$MYSQL_USER"'
+	@printf '\033[1;32mRestauración completada:\033[0m %s\n' '$(FILE)'
 
+# Vacía el volumen de copias sin borrarlo: rm -f no falla aunque no haya ningún .sql.gz.
+backup_clean:
+	$(INTRO)
+	docker compose -f srcs/docker-compose.yml exec backup sh -c 'rm -f /backups/*.sql.gz'
+	@echo "Copias eliminadas; el volumen backup_data sigue montado"
 
 
 
@@ -166,5 +172,6 @@ help:
 	@printf '  \033[1mbackup_now\033[0m  Lanza un volcado de MariaDB ahora mismo.\n'
 	@printf '  \033[1mbackup_ls\033[0m   Lista las copias guardadas en backup_data.\n'
 	@printf '  \033[1mbackup_restore\033[0m  Restaura una copia: make backup_restore FILE=<copia.sql.gz>.\n'
+	@printf '  \033[1mbackup_clean\033[0m  	Borra todas las copias del volumen sin eliminarlo.\n'
 	@printf '  \033[1mhelp\033[0m    		Muestra esta ayuda.\n'
 	

@@ -1366,7 +1366,87 @@ las tablas de WordPress (`wp_posts`, `wp_users`, `wp_options` y el resto).
 
 
 
+### Backup (bonus)
 
+El bonus añade un servicio de copias de seguridad de la base de datos, en su
+propio contenedor, para poder recuperar el sitio si la base se corrompe o si se
+borra por accidente. Es el séptimo contenedor del proyecto y el único que lee
+MariaDB sin que WordPress intervenga.
+
+#### Qué hace y por qué
+
+El obligatorio guarda la base de datos en el volumen `mariadb_data`, y eso
+protege los datos de que se borre el contenedor. No los protege de dos cosas: de
+`make reset`, que hace `down -v` y elimina todos los volúmenes del proyecto, y de
+una tabla corrupta o un `DELETE` equivocado, que se guardan en el volumen igual
+de bien que los datos buenos. Un volcado periódico en un volumen aparte es la
+respuesta estándar a los dos casos, y no obliga a modificar ninguna imagen
+existente.
+
+#### Cómo está construido
+
+- `srcs/requirements/backup/Dockerfile`: imagen `backup:1.0` sobre Debian
+  Bookworm con `mariadb-client` y `cron`. No contiene contraseñas.
+- `srcs/requirements/backup/tools/entrypoint.sh`: se ejecuta al arrancar.
+  Escribe las credenciales en `/etc/backup.env` con permisos `0600` y cede el
+  primer plano a `cron` con `exec`, de modo que `cron` queda como PID 1. Hace
+  falta porque `cron` no hereda las variables de entorno del contenedor: sin ese
+  fichero, el volcado se lanzaría sin usuario ni contraseña.
+- `srcs/requirements/backup/conf/backup.cron`: la tarea programada. Se copia
+  como `/etc/cron.d/backup`, sin extensión, porque `cron` ignora los ficheros
+  con punto en el nombre. Se ejecuta cada día a las 03:00 y redirige su salida a
+  `/proc/1/fd/1`, que es lo que hace que las trazas aparezcan en
+  `docker compose logs backup`.
+- `srcs/requirements/backup/tools/backup.sh`: el volcado. Usa `mysqldump` con
+  `--single-transaction` y `--quick`, comprime con `gzip` y aplica la retención.
+- Servicio `backup` en `srcs/docker-compose.yml`: `restart: always`,
+  `depends_on: mariadb`, red `inception_net` y el volumen `backup_data` montado
+  en `/backups`. No publica ningún puerto.
+
+#### El volumen separado
+
+`backup_data` es un volumen nombrado propio, no una carpeta dentro de
+`mariadb_data`. Es la decisión que da sentido al bonus: `make reset` borra los
+volúmenes del proyecto, y si las copias vivieran dentro del volumen de MariaDB se
+las llevaría por delante junto con la base. Al ser independiente, sobreviven al
+`reset` y sirven para restaurar después.
+
+#### Retención
+
+Cada copia se guarda como `/backups/<base>_<fecha-UTC>.sql.gz`. El script borra
+las que superan `BACKUP_RETENTION_DAYS` días, que vale 7 por defecto y se ajusta
+desde `srcs/.env`. Sin ese límite el volumen crecería sin control.
+
+#### Arranque y comprobación
+
+    # Levanta solo el servicio de copias, sin tocar el resto.
+    make backup_on
+
+    # Lanza un volcado inmediato, sin esperar a las 03:00.
+    make backup_now
+
+    # Lista las copias guardadas con su tamaño y su fecha.
+    make backup_ls
+
+El volcado deja tres trazas en el log: inicio, tamaño del fichero generado y
+retención aplicada. Un `.sql.gz` con tamaño distinto de cero es la prueba de que
+la copia existe.
+
+#### Restauración
+
+    # Restaura una copia concreta sobre la base de datos actual.
+    make backup_restore FILE=wordpress_20261216-021841.sql.gz
+
+El nombre exacto sale de `make backup_ls`. `mysqldump` incluye
+`--add-drop-table` por defecto, así que la restauración **borra y recrea** las
+tablas del volcado: no fusiona datos. Para una restauración limpia conviene parar
+antes con `make down` y levantar después con `make up`.
+
+#### Arranque y parada
+
+`make backup_on` enciende solo este contenedor; `make backup_off` lo para sin
+tocar el obligatorio ni los otros bonus, y las copias ya guardadas siguen en
+`backup_data`.
 
 
 

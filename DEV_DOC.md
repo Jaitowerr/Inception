@@ -216,3 +216,105 @@ cliente y todos los datos siguen en `mariadb_data`.
 `make adminer_on` levanta solo el servicio y muestra la URL;
 `make adminer_off` lo para. Ambos siguen el mismo patrón que `static_on`,
 `static_off`, `ftp_on` y `ftp_off`.
+
+
+## Bonus: Backup
+
+Servicio de copias de seguridad de MariaDB. Se construye localmente, como el
+resto, y no publica ningún puerto: solo escribe en su volumen.
+
+### Estructura
+
+- `srcs/requirements/backup/Dockerfile`: imagen `backup:1.0` sobre
+  `debian:bookworm` con `mariadb-client` y `cron`.
+- `srcs/requirements/backup/conf/backup.cron`: tarea diaria, copiada a
+  `/etc/cron.d/backup` con permisos `0644` y propietario `root:root`.
+- `srcs/requirements/backup/tools/backup.sh`: volcado, compresión y retención.
+- `srcs/requirements/backup/tools/entrypoint.sh`: publica las credenciales y
+  arranca `cron` como proceso principal.
+- `srcs/docker-compose.yml`: servicio `backup`, con `restart: always`,
+  `depends_on: mariadb`, red `inception_net` y el volumen `backup_data`.
+
+### Decisiones de construcción
+
+`cron -f` es el PID 1 del contenedor. Es un demonio real en primer plano, no un
+bucle de espera, así que cumple la regla del subject y el contenedor vive
+mientras viva `cron`. Se comprueba con:
+
+    # Debe imprimir cron, no sh ni tail.
+    docker compose -f srcs/docker-compose.yml exec backup cat /proc/1/comm
+
+`cron` no hereda el entorno del contenedor, así que un `mysqldump` lanzado desde
+el crontab se quedaría sin credenciales. El entrypoint escribe
+`/etc/backup.env` con `umask 077` antes de ceder el control, y `backup.sh` lo
+carga con `set -a` y `.` al empezar. El fichero queda en `-rw------- root root`,
+de modo que solo root lo puede leer dentro del contenedor.
+
+El crontab se copia sin extensión porque `cron` descarta los ficheros de
+`/etc/cron.d` cuyo nombre contiene un punto. Con `backup.cron` en su sitio, la
+tarea no se ejecutaría nunca y no habría ningún error visible.
+
+La contraseña se pasa a `mysqldump` por `MYSQL_PWD` y no con `--password`, para
+que no aparezca en la lista de procesos del contenedor.
+
+`--single-transaction` da un volcado consistente sin bloquear las tablas, así que
+la copia no interrumpe el WordPress mientras se hace. `--quick` vuelca fila a
+fila en lugar de cargar la tabla entera en memoria. `--databases` incluye el
+`CREATE DATABASE` y el `USE`, de modo que la restauración no necesita crear la
+base a mano.
+
+### Variables
+
+Se leen de `srcs/.env`, junto al compose:
+
+- `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`: las mismas que usa WordPress.
+- `BACKUP_RETENTION_DAYS`: días de copias que se conservan. Opcional; por defecto
+  7.
+
+`MYSQL_HOST` se fija en el compose como `mariadb`, el nombre del servicio en la
+red. Las credenciales no aparecen en el Dockerfile, ni en el compose, ni en la
+imagen.
+
+### Volumen
+
+`backup_data` se monta en `/backups` y es independiente de `mariadb_data` a
+propósito: `make reset` hace `down -v` y borra los volúmenes del proyecto, y unas
+copias guardadas dentro del volumen de MariaDB desaparecerían con él.
+
+### Verificación
+
+1. `make ps` y confirmar que `srcs-backup-1` está `Up` con la imagen `backup:1.0`.
+2. `docker compose -f srcs/docker-compose.yml exec backup cat /proc/1/comm` debe
+   imprimir `cron`.
+3. `docker compose -f srcs/docker-compose.yml exec backup ls -l /etc/backup.env`
+   debe mostrar `-rw------- 1 root root`.
+4. `make backup_now` debe terminar con las tres trazas y un tamaño distinto de
+   cero.
+5. `make backup_ls` debe listar el `.sql.gz` con su fecha.
+6. Para comprobar que la tarea programada escribe en el log, reproducir su línea
+   a mano:
+
+        # Misma redirección que usa backup.cron hacia el stdout del PID 1.
+        docker compose -f srcs/docker-compose.yml exec backup sh -c '/usr/local/bin/backup.sh >> /proc/1/fd/1 2>&1'
+
+        # Ahora las trazas deben aparecer en el log del servicio.
+        docker compose -f srcs/docker-compose.yml logs --tail=20 backup
+
+### Diagnóstico
+
+- `docker compose logs backup` sale vacío tras `make backup_now`: no es un fallo.
+  `make backup_now` usa `exec`, y la salida de un `exec` va a la terminal, no al
+  stdout del PID 1. La tarea de `cron` sí escribe en el log porque su línea
+  redirige a `/proc/1/fd/1`.
+- El volcado existe pero está vacío: `backup.sh` comprueba el tamaño con `[ -s ]`
+  y aborta con `set -e`, así que un fallo de credenciales deja el error en el log
+  en lugar de un fichero válido a medias.
+- La restauración borra y recrea las tablas: `mysqldump` incluye
+  `--add-drop-table` por defecto. No es una fusión de datos.
+
+### Makefile
+
+`make backup_on` levanta solo el servicio, `make backup_off` lo para,
+`make backup_now` lanza un volcado inmediato, `make backup_ls` lista las copias y
+`make backup_restore FILE=<copia>` restaura una concreta. Siguen el mismo patrón
+que `static_on`, `static_off`, `ftp_on`, `ftp_off`, `adminer_on` y `adminer_off`.

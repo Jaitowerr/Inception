@@ -154,4 +154,47 @@ falta una regla NAT de VirtualBox para el puerto `8081`. Para acceder desde la
 misma máquina virtual, abre `http://127.0.0.1:8081`.
 
 
+## Copias de seguridad (bonus)
 
+El proyecto hace copias de la base de datos para poder recuperar el sitio si algo
+se estropea. Las copias se guardan en un volumen propio, separado del de MariaDB,
+así que sobreviven incluso a `make reset`.
+
+### Lanzar una copia ahora
+
+    # Genera una copia inmediata, sin esperar a la copia diaria.
+    make backup_now
+
+El proyecto hace además una copia automática cada día a las 03:00. No hay que
+hacer nada para que ocurra.
+
+### Ver las copias guardadas
+
+    # Lista las copias con su tamaño y su fecha.
+    make backup_ls
+
+Cada copia se llama `<base>_<fecha>.sql.gz`, con la fecha en UTC. Se conservan
+las de los últimos 7 días; las más antiguas se borran solas para que el disco no
+se llene.
+
+### Restaurar una copia
+
+    # Restaura una copia concreta; el nombre sale de make backup_ls.
+    make backup_restore FILE=wordpress_20261216-021841.sql.gz
+
+**Atención:** restaurar sustituye las tablas actuales por las de la copia. Lo que
+se haya creado después de esa copia se pierde. Para una restauración limpia,
+para el proyecto con `make down` antes y vuelve a arrancarlo con `make up`
+después.
+
+### Arrancar y parar el servicio
+
+- `make backup_on`: arranca el servicio de copias si estaba parado.
+- `make backup_off`: lo para; las copias ya guardadas siguen ahí.
+
+### Comprobar que funciona
+
+- `make ps`: debe aparecer `srcs-backup-1` en estado `Up`.
+- `make backup_now` debe terminar con tres líneas: inicio del volcado, tamaño del
+  fichero y retención aplicada.
+- `make backup_ls` debe mostrar al menos un `.sql.gz` con tamaño distinto de cero.

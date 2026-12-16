@@ -121,7 +121,7 @@ services:
     networks:
       # Red compartida con MariaDB.
       - inception_net
-      
+
 
 # Define el servicio FTP del bonus, apuntando al volumen de WordPress.
   ftp:
@@ -159,12 +159,45 @@ services:
       # Red compartida con el resto de servicios.
       - inception_net
 
-
+# Define el servicio de copias de seguridad del bonus libre.
+  backup:
+    # Construye la imagen usando el Dockerfile de esta carpeta.
+    build: ./requirements/backup
+    # Da nombre y etiqueta a la imagen construida, sin latest.
+    image: backup:1.0
+    # Reinicia el contenedor automáticamente si se detiene o reinicia Docker.
+    restart: always
+    # Arranca MariaDB antes que el servicio de copias.
+    depends_on:
+      # Nombre del servicio del que depende.
+      - mariadb
+    # Pasa al entrypoint las credenciales que volcará a /etc/backup.env.
+    environment:
+      # Host de MariaDB: el nombre del servicio, que resuelve la red Docker.
+      MYSQL_HOST: mariadb
+      # Nombre de la base a volcar, el mismo que creó MariaDB.
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE}
+      # Usuario de la base, el mismo que usa WordPress.
+      MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER}
+      # Contraseña de ese usuario, sin escribirla en este archivo.
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD}
+      # Días de copias que se conservan antes de borrar las antiguas.
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+    # Conecta las copias a un volumen propio, separado del de MariaDB.
+    volumes:
+      # Monta el volumen en la ruta donde backup.sh escribe los .sql.gz.
+      - backup_data:/backups
+    # Conecta el servicio a la red del proyecto.
+    networks:
+      # Red compartida con MariaDB, para poder alcanzarla por nombre.
+      - inception_net
 
 # Declara los volúmenes nombrados que usan los servicios.
 volumes:
   mariadb_data:
   wordpress_data:
+  # Volumen de las copias: separado a propósito para que make reset no borre los volcados.
+  backup_data:
 
 # Declara la red dedicada del proyecto.
 networks:

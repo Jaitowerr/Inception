@@ -1,5 +1,10 @@
 # Declara los targets como falsos para que make no los confunda con archivos del repo.
-.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off
+.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_now backup_ls backup_restore
+
+
+
+
+
 NAME = inception
 COMPOSE = docker compose -f srcs/docker-compose.yml
 # Banner INCEPTION: variable de varias líneas (define) para poder usarla en las recetas.
@@ -105,9 +110,21 @@ adminer_off:
 	$(COMPOSE) stop adminer
 
 
+# Lanza un volcado inmediato sin esperar a la tarea diaria de las 03:00.
+backup_now:
+	$(INTRO)
+	$(COMPOSE) exec backup /usr/local/bin/backup.sh
 
+# Lista las copias guardadas en el volumen con su tamaño y su fecha.
+backup_ls:
+	$(INTRO)
+	$(COMPOSE) exec backup ls -lh /backups
 
-
+# Restaura una copia concreta sobre la base de datos actual; borra las tablas que existan.
+backup_restore:
+	$(INTRO)
+	@test -n "$(FILE)" || { echo "Uso: make backup_restore FILE=<copia.sql.gz>  (mira make backup_ls)"; exit 1; }
+	$(COMPOSE) exec -T backup sh -c 'set -a; . /etc/backup.env; set +a; gunzip -c /backups/$(FILE) | MYSQL_PWD="$$MYSQL_PASSWORD" mysql --host="$$MYSQL_HOST" --user="$$MYSQL_USER"'
 
 
 
@@ -134,5 +151,8 @@ help:
 	@printf '  \033[1mftp_dele\033[0m  		Borra un archivo del volumen: make ftp_dele FILE=<nombre>.\n'
 	@printf '  \033[1madminer_on\033[0m  	Enciende solo Adminer y muestra su URL.\n'
 	@printf '  \033[1madminer_off\033[0m 	Apaga solo Adminer; el resto sigue funcionando.\n'
+	@printf '  \033[1mbackup_now\033[0m  Lanza un volcado de MariaDB ahora mismo.\n'
+	@printf '  \033[1mbackup_ls\033[0m   Lista las copias guardadas en backup_data.\n'
+	@printf '  \033[1mbackup_restore\033[0m  Restaura una copia: make backup_restore FILE=<copia.sql.gz>.\n'
 	@printf '  \033[1mhelp\033[0m    		Muestra esta ayuda.\n'
 	

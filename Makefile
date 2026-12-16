@@ -1,5 +1,5 @@
-.PHONY: all up build down re ps logs reset help ftp_env ftp_down ftp_ls ftp_dele
-
+# Declara los targets como falsos para que make no los confunda con archivos del repo.
+.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off
 NAME = inception
 COMPOSE = docker compose -f srcs/docker-compose.yml
 # Banner INCEPTION: variable de varias líneas (define) para poder usarla en las recetas.
@@ -95,7 +95,14 @@ ftp_ls:
 	curl -s --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/'
 
 
+# Enciende solo el contenedor de Adminer, sin tocar el resto de servicios.
+adminer_on:
+	$(COMPOSE) up -d adminer
+	@printf '\033[1;32mAdminer:\033[0m http://127.0.0.1:8081\n'
 
+# Apaga solo el contenedor de Adminer; el obligatorio y los demás bonus siguen arriba.
+adminer_off:
+	$(COMPOSE) stop adminer
 
 
 
@@ -125,5 +132,7 @@ help:
 	@printf '  \033[1mftp_down\033[0m  		Baja un archivo del volumen: make ftp_down FILE=<nombre>.\n'
 	@printf '  \033[1mftp_ls\033[0m    		Lista la raíz del volumen por FTP.\n'
 	@printf '  \033[1mftp_dele\033[0m  		Borra un archivo del volumen: make ftp_dele FILE=<nombre>.\n'
+	@printf '  \033[1madminer_on\033[0m  	Enciende solo Adminer y muestra su URL.\n'
+	@printf '  \033[1madminer_off\033[0m 	Apaga solo Adminer; el resto sigue funcionando.\n'
 	@printf '  \033[1mhelp\033[0m    		Muestra esta ayuda.\n'
 	

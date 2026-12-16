@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inception — aitorres</title>
 <style>
+  /* el tono se registra como número para poder animarlo con una transición */
+  @property --hue { syntax: "<number>"; inherits: true; initial-value: 230; }
+
   :root {
-    --p: 0;
     --hue: 230;
     --bg1: hsl(var(--hue) 45% 10%);
     --bg2: hsl(calc(var(--hue) + 40) 50% 5%);
     --accent: hsl(calc(var(--hue) + 120) 90% 70%);
     --text: #e8ecf7;
     --muted: #9aa4c4;
+    transition: --hue 1.2s ease;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
@@ -24,12 +27,11 @@
     line-height: 1.6;
   }
 
-  /* barra de progreso */
+  /* barra de progreso (solo transform, sin layout) */
   #bar {
     position: fixed; top: 0; left: 0; height: 3px; width: 100%;
-    background: var(--accent); transform-origin: left;
-    transform: scaleX(var(--p)); z-index: 50;
-    box-shadow: 0 0 12px var(--accent);
+    background: var(--accent); transform-origin: left; transform: scaleX(0);
+    z-index: 50; box-shadow: 0 0 12px var(--accent); will-change: transform;
   }
 
   /* medidor de profundidad */
@@ -40,16 +42,16 @@
   }
   #depth .track {
     width: 2px; height: 160px; margin: 10px auto; background: #ffffff22; position: relative;
+    overflow: hidden;
   }
   #depth .fill {
-    position: absolute; left: 0; top: 0; width: 100%;
-    height: calc(var(--p) * 100%); background: var(--accent);
+    position: absolute; inset: 0; background: var(--accent);
     box-shadow: 0 0 10px var(--accent);
+    transform-origin: top; transform: scaleY(0); will-change: transform;
   }
   #depth b { color: var(--accent); font-size: 1rem; display: block; }
 
-  /* estrellas */
-  /* estrellas: una sola capa fija y sin animación, para no repintar la pantalla */
+  /* estrellas: una sola capa fija y sin animación */
   .stars {
     position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background-image:
@@ -73,10 +75,8 @@
     text-transform: uppercase; line-height: 1;
     background: linear-gradient(90deg, #fff, var(--accent), #fff);
     -webkit-background-clip: text; background-clip: text;
-    color: transparent;
-    transform: translateY(calc(var(--p) * -300px)); 
+    color: transparent; will-change: transform;
   }
-  @keyframes shine { to { background-position: 200% center; } }
   .hero p { color: var(--muted); margin-top: 18px; font-size: 1.15rem; max-width: 520px; }
   .hero .cursor::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--accent); }
   @keyframes blink { 50% { opacity: 0; } }
@@ -87,8 +87,7 @@
   .level { perspective: 1000px; }
   .card {
     width: min(560px, 92vw); padding: 40px 36px; border-radius: 20px;
-    background: #ffffff0d; border: 1px solid #ffffff22;
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    background: #0b1022b3; border: 1px solid #ffffff22;
     opacity: 0; transform: translateY(80px) rotateX(25deg) scale(.92);
     transition: opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1);
     box-shadow: 0 20px 60px #0006;
@@ -122,7 +121,6 @@
   .totem .top { transform-origin: 50% 90%; animation: wobble 6s ease-in-out infinite; }
   .totem.fallen .top { animation: fall 1s ease-in forwards; }
   @keyframes wobble { 50% { transform: rotate(5deg); } }
-  @keyframes spin { to { filter: hue-rotate(40deg); } }
   @keyframes fall { to { transform: rotate(75deg) translateX(30px); } }
   .shadow { fill: #0006; animation: sh 1.2s ease-in-out infinite alternate; transform-origin: center; }
   @keyframes sh { to { transform: scaleX(1.15); } }
@@ -213,23 +211,41 @@
 <script>
 (function () {
   var root = document.documentElement;
+  var bar = document.getElementById('bar');
+  var fill = document.querySelector('#depth .fill');
+  var title = document.querySelector('.hero h1');
   var lvl = document.getElementById('lvl');
   var levels = ['Nivel 0', 'Nivel 1', 'Nivel 2', 'Nivel 3', 'Limbo', 'Despierto'];
+  var max = 1, lastLevel = -1, pending = false;
 
-  function onScroll() {
-    var max = document.documentElement.scrollHeight - innerHeight;
-    var p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-    root.style.setProperty('--p', p.toFixed(4));
-    root.style.setProperty('--hue', (230 + p * 120).toFixed(1));
-    lvl.textContent = levels[Math.min(levels.length - 1, Math.round(p * (levels.length - 1)))];
+  function measure() {
+    max = Math.max(1, root.scrollHeight - innerHeight);
   }
-  // Agrupa los eventos de scroll en un frame: sin esto el navegador recalcula estilos en cada píxel.
-  var pending = false;
-  function onFrame() { pending = false; onScroll(); }
-  function schedule() { if (!pending) { pending = true; requestAnimationFrame(onFrame); } }
+
+  function update() {
+    pending = false;
+    var p = Math.min(1, Math.max(0, scrollY / max));
+    bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    fill.style.transform = 'scaleY(' + p.toFixed(4) + ')';
+    title.style.transform = 'translateY(' + (-p * 300).toFixed(1) + 'px)';
+
+    // el tono solo cambia al cambiar de nivel; la transición CSS lo suaviza
+    var level = Math.round(p * (levels.length - 1));
+    if (level !== lastLevel) {
+      lastLevel = level;
+      lvl.textContent = levels[level];
+      root.style.setProperty('--hue', String(230 + level * (120 / (levels.length - 1))));
+    }
+  }
+
+  function schedule() {
+    if (!pending) { pending = true; requestAnimationFrame(update); }
+  }
+
   addEventListener('scroll', schedule, { passive: true });
-  addEventListener('resize', schedule);
-  onScroll();
+  addEventListener('resize', function () { measure(); schedule(); });
+  measure();
+  update();
 
   // aparición de las tarjetas
   var io = new IntersectionObserver(function (entries) {

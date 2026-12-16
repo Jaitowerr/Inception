@@ -151,3 +151,68 @@ El sitio estático no usa TLS: se sirve por HTTP en `http://127.0.0.1:8080`.
 
 7. Para comprobar persistencia, ejecuta `make down` y luego `make`; confirma
    que el sitio sigue instalado y los datos permanecen.
+
+   ## Bonus: Adminer
+
+Adminer es el cliente web de base de datos del bonus. Se construye localmente,
+como el resto, y se publica en el puerto `8081` del host hacia el `80` del
+contenedor.
+
+### Estructura
+
+- `srcs/requirements/adminer/Dockerfile`: imagen `adminer:1.0` sobre
+  `debian:bookworm` con `apache2`, `libapache2-mod-php` y el paquete `adminer`.
+- `srcs/docker-compose.yml`: servicio `adminer`, con `restart: always`,
+  `depends_on: mariadb`, red `inception_net` y el mapeo `8081:80`.
+
+### Decisiones de construcción
+
+Se usa Apache con `mod_php` y no NGINX porque Adminer es un único archivo PHP:
+con `mod_php` Apache lo ejecuta sin pool, sin `fastcgi_pass` y sin un segundo
+contenedor. NGINX necesitaría hablar con un PHP-FPM aparte, que es justo la
+complejidad que el bonus no aporta.
+
+El paquete Debian coloca el programa en `/usr/share/adminer/adminer.php`. El
+Dockerfile lo copia a `/var/www/html/index.php` y borra el `index.html` de
+bienvenida de Debian: `DirectoryIndex` resuelve `index.html` antes que
+`index.php`, así que sin ese borrado Apache servía su página de presentación y
+Adminer quedaba tapado. El síntoma era un `200 OK` con `Content-Length: 10701`,
+el tamaño de esa página.
+
+También se fija `ServerName localhost` con `a2enconf` para que Apache no avise
+en cada arranque de que no puede resolver su propio nombre.
+
+### Conexión
+
+El servidor que se escribe en el formulario es `mariadb`, el nombre del
+servicio en la red de Compose, nunca `localhost`. Las credenciales son
+`MYSQL_USER`, `MYSQL_PASSWORD` y `MYSQL_DATABASE` de `srcs/.env`; no se
+duplican en el Dockerfile ni en el compose. Adminer no monta volúmenes: es un
+cliente y todos los datos siguen en `mariadb_data`.
+
+### Verificación
+
+1. `make ps` y confirmar que `srcs-adminer-1` está `Up` con `8081->80/tcp`.
+2. `curl -I http://127.0.0.1:8081` y comprobar `Server: Apache/2.4.72 (Debian)`
+   y las cookies `adminer_sid` y `adminer_key`.
+3. Abrir `http://127.0.0.1:8081` y entrar con servidor `mariadb`, el usuario y
+   la contraseña del `.env` y la base de datos `wordpress`.
+4. Confirmar que se listan las tablas `wp_*`.
+
+### Diagnóstico
+
+- `docker compose logs adminer` sale vacío: Apache escribe en
+  `/var/log/apache2/` dentro del contenedor y no en la salida estándar. No es un
+  fallo.
+- `curl: (56) Recv failure` justo después de recrear el contenedor: Apache aún
+  estaba arrancando. Se repite la petición unos segundos después.
+- Desde otra máquina, el `8081` necesita su propia regla NAT en VirtualBox. La
+  regla aplicada en caliente con `controlvm natpf1` no se guarda en la
+  configuración de la VM; para que viaje en la OVA hay que añadirla con
+  `modifyvm --natpf1` con la VM apagada.
+
+### Makefile
+
+`make adminer_on` levanta solo el servicio y muestra la URL;
+`make adminer_off` lo para. Ambos siguen el mismo patrón que `static_on`,
+`static_off`, `ftp_on` y `ftp_off`.

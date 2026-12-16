@@ -120,3 +120,38 @@ una dirección que el cliente pueda alcanzar.
 - `https://aitorres.42.fr` debe cargar el sitio sin volver al instalador.
 - `http://127.0.0.1:8080` debe mostrar el sitio estático del bonus.
 - El FTP debe listar el contenido del volumen con el usuario de `srcs/.env`.
+
+
+
+## Adminer (bonus)
+
+Adminer permite administrar la base de datos de WordPress desde el navegador.
+Se abre en:
+
+- `http://127.0.0.1:8081`
+
+En el formulario de acceso, selecciona **MySQL** y rellena:
+
+- **Servidor:** `mariadb`
+- **Usuario:** el valor de `MYSQL_USER` en `srcs/.env`
+- **Contraseña:** el valor de `MYSQL_PASSWORD` en `srcs/.env`
+- **Base de datos:** el valor de `MYSQL_DATABASE` en `srcs/.env`
+
+El servidor debe ser `mariadb`, no `localhost`: Adminer y MariaDB están en
+contenedores distintos y se comunican por la red interna del proyecto. No
+incluyas las contraseñas en este documento ni en Git.
+
+Para iniciar o parar Adminer sin afectar al resto de los servicios:
+
+- `make adminer_on`: inicia Adminer.
+- `make adminer_off`: para Adminer.
+
+Al entrar, Adminer muestra la base de datos y sus tablas. Úsalo con cuidado:
+desde aquí se pueden modificar o eliminar datos.
+
+Si accedes desde el navegador de otra máquina y la página no abre, puede hacer
+falta una regla NAT de VirtualBox para el puerto `8081`. Para acceder desde la
+misma máquina virtual, abre `http://127.0.0.1:8081`.
+
+
+

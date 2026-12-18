@@ -70,8 +70,8 @@ until php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(mysqli_connect(getenv("DB_H
 done
 echo "MariaDB is reachable."
 
-${WP_CLI} config set WP_REDIS_HOST "${REDIS_HOST}" --type=constant
-${WP_CLI} config set WP_REDIS_PORT "${REDIS_PORT}" --type=constant --raw
+${WP_CLI} config set WP_REDIS_HOST "${REDIS_HOST}" --type=constant --anchor="require_once ABSPATH" --placement=before
+${WP_CLI} config set WP_REDIS_PORT "${REDIS_PORT}" --type=constant --raw --anchor="require_once ABSPATH" --placement=before
 
 if ! ${WP_CLI} core is-installed >/dev/null 2>&1; then
     echo "Installing WordPress at ${WP_URL}..."

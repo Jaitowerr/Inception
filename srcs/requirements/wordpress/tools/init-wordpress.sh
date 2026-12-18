@@ -91,6 +91,13 @@ if ! ${WP_CLI} user get "${WP_USER}" --field=ID >/dev/null 2>&1; then
         --user_pass="${WP_USER_PASSWORD}"
 fi
 
+if ! ${WP_CLI} plugin is-installed redis-cache >/dev/null 2>&1; then
+    echo "Installing Redis object cache plugin..."
+    ${WP_CLI} plugin install redis-cache --activate
+fi
+
+${WP_CLI} redis enable
+
 chown -R www-data:www-data "${WP_PATH}"
 
 exec php-fpm8.2 -F

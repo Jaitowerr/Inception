@@ -105,7 +105,7 @@ Todo es de elaboración propia salvo la imagen base:
 │  │                                                   │   │
 │  │   nginx ──── FastCGI :9000 ────► wordpress        │   │
 │  │     │                               │             │   │
-│  │     │ (solo lectura)                │ :3306       │   │
+│  │     │ (solo lectura)                │ :3308       │   │
 │  │     ▼                               ▼             │   │
 │  │  wordpress_data ◄──────────────  mariadb          │   │
 │  │                                     │             │   │
@@ -120,7 +120,7 @@ Cómo viaja una petición:
 1. El navegador llega al 443, que solo publica NGINX. NGINX termina el TLS.
 2. Si piden un archivo estático (imagen, CSS, JS), NGINX lo lee directamente del volumen de WordPress.
 3. Si piden un `.php`, NGINX se lo pasa por FastCGI a `wordpress:9000`.
-4. PHP-FPM ejecuta WordPress, que consulta a `mariadb:3306`.
+4. PHP-FPM ejecuta WordPress, que consulta a `mariadb:3308`.
 5. La respuesta vuelve por el mismo camino.
 
 Los contenedores se encuentran por **nombre de servicio** gracias al DNS interno de la red Docker; no hay ninguna IP escrita en ningún archivo. MariaDB y PHP-FPM no publican puertos: solo se alcanzan desde dentro de la red.
@@ -282,7 +282,7 @@ volumen `wordpress_data` está vacío, por ejemplo tras `make reset`.
 
 **Dockerfile.** Parte de `debian:bookworm`, instala `mariadb-server` sin paquetes recomendados y limpia la caché de apt. Después **vacía `/var/lib/mysql`**: Debian lo preinicializa al instalar y, si se dejara, el script creería que ya hay datos y se saltaría la inicialización.
 
-**`60-override.cnf`.** Debian trae `bind-address = 127.0.0.1`, que solo aceptaría conexiones desde dentro del propio contenedor. Este archivo pone `0.0.0.0` para que WordPress pueda conectar desde la red Docker, y `skip-name-resolve` para no hacer DNS en cada conexión. Se llama `60-` porque MariaDB lee los archivos en orden alfabético y gana el último: así se carga después del `50-server.cnf` de Debian y lo sobrescribe. Escuchar en `0.0.0.0` no lo expone al exterior porque Compose no publica el 3306.
+**`60-override.cnf`.** Debian trae `bind-address = 127.0.0.1`, que solo aceptaría conexiones desde dentro del propio contenedor. Este archivo pone `0.0.0.0` para que WordPress pueda conectar desde la red Docker, y `skip-name-resolve` para no hacer DNS en cada conexión. Se llama `60-` porque MariaDB lee los archivos en orden alfabético y gana el último: así se carga después del `50-server.cnf` de Debian y lo sobrescribe. Escuchar en `0.0.0.0` no lo expone al exterior porque Compose no publica el 3308.
 
 **`init-mariadb.sh`** (es el `ENTRYPOINT`):
 

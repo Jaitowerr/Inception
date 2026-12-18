@@ -24,6 +24,14 @@ services:
       DB_USER: ${MYSQL_USER:?MYSQL_USER is required}
       DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
       DB_HOST: mariadb
+      WP_URL: ${WP_URL:-https://aitorres.42.fr}
+      WP_TITLE: ${WP_TITLE:-Inception}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:?WP_ADMIN_USER is required}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:?WP_ADMIN_PASSWORD is required}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-aitorres@student.42madrid.com}
+      WP_USER: ${WP_USER:?WP_USER is required}
+      WP_USER_PASSWORD: ${WP_USER_PASSWORD:?WP_USER_PASSWORD is required}
+      WP_USER_EMAIL: ${WP_USER_EMAIL:-aitorres_wd@student.42madrid.com}
     volumes:
       - wordpress_data:/var/www/wordpress
     networks:

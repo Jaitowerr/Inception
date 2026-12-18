@@ -249,15 +249,17 @@ Construye las siete imágenes, crea la red y los volúmenes, y arranca los siete
 make ps
 ```
 
-### Instalar WordPress (solo la primera vez)
+### WordPress ya instalado
 
-Abre `https://aitorres.42.fr` (acepta el aviso del certificado autofirmado) y sigue el instalador:
+No hay instalador que rellenar. En el primer arranque, `init-wordpress.sh`
+descarga WordPress, genera `wp-config.php`, espera a MariaDB e instala el sitio
+con `wp-cli`: crea el administrador `aitorres` y el suscriptor `aitorres_wd`
+con los valores de `srcs/.env`. Abre `https://aitorres.42.fr` y el sitio
+aparece ya montado; el panel está en `https://aitorres.42.fr/wp-admin`.
 
-1. Idioma y título del sitio.
-2. Crea el administrador `nimda_wp`.
-3. En *Usuarios → Añadir nuevo*, crea `aitorres_wd` con perfil Suscriptor.
-
-El panel de administración está en `https://aitorres.42.fr/wp-admin`.
+La instalación está protegida con `wp core is-installed`, así que reiniciar la
+máquina o recrear los contenedores no la repite. Solo se ejecuta otra vez si el
+volumen `wordpress_data` está vacío, por ejemplo tras `make reset`.
 
 ### Comandos del Makefile
 

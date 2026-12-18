@@ -105,6 +105,12 @@ services:
       - backup_data:/backups
     networks:
       - inception_net
+  redis:
+    build: ./requirements/redis
+    image: redis:1.0
+    restart: always
+    networks:
+      - inception_net
 
 volumes:
   mariadb_data:

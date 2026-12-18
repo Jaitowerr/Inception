@@ -56,8 +56,6 @@ if [ -f "${WP_PATH}/wp-config.php" ]; then
         "${WP_PATH}/wp-config.php"
 fi
 
-${WP_CLI} config set WP_REDIS_HOST "${REDIS_HOST}" --type=constant
-${WP_CLI} config set WP_REDIS_PORT "${REDIS_PORT}" --type=constant --raw
 
 attempt=0
 max_attempts=30
@@ -71,6 +69,9 @@ until php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(mysqli_connect(getenv("DB_H
     sleep 2
 done
 echo "MariaDB is reachable."
+
+${WP_CLI} config set WP_REDIS_HOST "${REDIS_HOST}" --type=constant
+${WP_CLI} config set WP_REDIS_PORT "${REDIS_PORT}" --type=constant --raw
 
 if ! ${WP_CLI} core is-installed >/dev/null 2>&1; then
     echo "Installing WordPress at ${WP_URL}..."

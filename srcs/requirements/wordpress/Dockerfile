@@ -11,7 +11,8 @@ RUN apt-get update && \
         php-gd \
         php-mbstring \
         php-xml \
-        php-zip && \
+        php-zip \
+        php-redis && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 

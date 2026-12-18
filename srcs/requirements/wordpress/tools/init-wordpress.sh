@@ -44,6 +44,16 @@ require_once ABSPATH . 'wp-settings.php';
 EOF
 fi
 
+if [ -f "${WP_PATH}/wp-config.php" ]; then
+    echo "Syncing wp-config.php with environment..."
+    sed -i \
+        -e "s|^define('DB_NAME',.*|define('DB_NAME', '${DB_NAME}');|" \
+        -e "s|^define('DB_USER',.*|define('DB_USER', '${DB_USER}');|" \
+        -e "s|^define('DB_PASSWORD',.*|define('DB_PASSWORD', '${DB_PASSWORD}');|" \
+        -e "s|^define('DB_HOST',.*|define('DB_HOST', '${DB_HOST}');|" \
+        "${WP_PATH}/wp-config.php"
+fi
+
 attempt=0
 max_attempts=30
 until php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(mysqli_connect(getenv("DB_HOST"), getenv("DB_USER"), getenv("DB_PASSWORD"), getenv("DB_NAME")) ? 0 : 1);' >/dev/null 2>&1; do

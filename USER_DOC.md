@@ -46,18 +46,13 @@ address and port, and it shows no warning.
 
 ## Credentials
 
-The passwords are not in the repository. The MariaDB variables are in a
-local `srcs/.env` file, ignored by Git, which must be created before starting.
-The WordPress accounts are:
+The WordPress accounts are created automatically on the first start, from the
+`WP_*` variables in `srcs/.env`:
 
-- Administrator: `nimda_wp`
+- Administrator: `aitorres`
 - Regular user (Subscriber): `aitorres_wd`
 
 Their passwords are kept outside the repository.
-
-FTP uses its own user, also defined in `srcs/.env` through
-`FTP_USER` and `FTP_PASSWORD`. If either is missing, the FTP container does
-not start and says so with a clear message.
 
 ## FTP: uploading and downloading files
 

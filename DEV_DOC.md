@@ -63,6 +63,17 @@ FTP service variables:
   channel. Optional; if missing, `127.0.0.1` is used.
 - `BACKUP_RETENTION_DAYS`: number of days to keep backups. Optional; defaults to `7`.
 
+WordPress variables:
+
+- `WP_URL`: public site URL stored in `siteurl` and `home`. Optional; defaults to `https://aitorres.42.fr`.
+- `WP_TITLE`: site title. Optional; defaults to `Inception`.
+- `WP_ADMIN_USER`: administrator username. Required. It is the 42 login, `aitorres`.
+- `WP_ADMIN_PASSWORD`: administrator password. Required.
+- `WP_ADMIN_EMAIL`: administrator email. Optional.
+- `WP_USER`: second account, with the Subscriber role. Required.
+- `WP_USER_PASSWORD`: that account's password. Required.
+- `WP_USER_EMAIL`: that account's email. Optional.
+
 Required variables are declared in the compose file with `:?`, so that if one is
 missing the startup stops with a clear message instead of bringing up a
 half-working container.

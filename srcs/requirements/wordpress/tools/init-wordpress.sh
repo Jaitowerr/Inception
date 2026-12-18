@@ -6,8 +6,17 @@ set -e
 : "${DB_USER:?DB_USER is not set}"
 : "${DB_PASSWORD:?DB_PASSWORD is not set}"
 : "${DB_HOST:?DB_HOST is not set}"
+: "${WP_URL:?WP_URL is not set}"
+: "${WP_TITLE:?WP_TITLE is not set}"
+: "${WP_ADMIN_USER:?WP_ADMIN_USER is not set}"
+: "${WP_ADMIN_PASSWORD:?WP_ADMIN_PASSWORD is not set}"
+: "${WP_ADMIN_EMAIL:?WP_ADMIN_EMAIL is not set}"
+: "${WP_USER:?WP_USER is not set}"
+: "${WP_USER_PASSWORD:?WP_USER_PASSWORD is not set}"
+: "${WP_USER_EMAIL:?WP_USER_EMAIL is not set}"
 
 WP_PATH="/var/www/wordpress"
+WP_CLI="wp --allow-root --path=${WP_PATH}"
 
 if [ ! -f "${WP_PATH}/wp-settings.php" ]; then
     echo "First run: downloading WordPress..."
@@ -35,7 +44,15 @@ require_once ABSPATH . 'wp-settings.php';
 EOF
 fi
 
-chown -R www-data:www-data "${WP_PATH}"
+if [ -f "${WP_PATH}/wp-config.php" ]; then
+    echo "Syncing wp-config.php with environment..."
+    sed -i \
+        -e "s|^define('DB_NAME',.*|define('DB_NAME', '${DB_NAME}');|" \
+        -e "s|^define('DB_USER',.*|define('DB_USER', '${DB_USER}');|" \
+        -e "s|^define('DB_PASSWORD',.*|define('DB_PASSWORD', '${DB_PASSWORD}');|" \
+        -e "s|^define('DB_HOST',.*|define('DB_HOST', '${DB_HOST}');|" \
+        "${WP_PATH}/wp-config.php"
+fi
 
 attempt=0
 max_attempts=30
@@ -49,5 +66,25 @@ until php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(mysqli_connect(getenv("DB_H
     sleep 2
 done
 echo "MariaDB is reachable."
+
+if ! ${WP_CLI} core is-installed >/dev/null 2>&1; then
+    echo "Installing WordPress at ${WP_URL}..."
+    ${WP_CLI} core install \
+        --url="${WP_URL}" \
+        --title="${WP_TITLE}" \
+        --admin_user="${WP_ADMIN_USER}" \
+        --admin_password="${WP_ADMIN_PASSWORD}" \
+        --admin_email="${WP_ADMIN_EMAIL}" \
+        --skip-email
+fi
+
+if ! ${WP_CLI} user get "${WP_USER}" --field=ID >/dev/null 2>&1; then
+    echo "Creating user ${WP_USER}..."
+    ${WP_CLI} user create "${WP_USER}" "${WP_USER_EMAIL}" \
+        --role=subscriber \
+        --user_pass="${WP_USER_PASSWORD}"
+fi
+
+chown -R www-data:www-data "${WP_PATH}"
 
 exec php-fpm8.2 -F

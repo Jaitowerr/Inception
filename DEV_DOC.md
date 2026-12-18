@@ -135,7 +135,7 @@ on the host:
 - `21`: FTP control channel.
 - `21000-21010`: FTP data channel in passive mode.
 
-MariaDB (3308) and PHP-FPM (9000) publish nothing: they are only reachable from the
+MariaDB (3306) and PHP-FPM (9000) publish nothing: they are only reachable from the
 project's internal network.
 
 Passive mode needs its range published because the server opens a high port

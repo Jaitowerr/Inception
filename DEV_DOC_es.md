@@ -124,7 +124,7 @@ alcanzables desde fuera:
 - `21`: canal de control del FTP.
 - `21000-21010`: canal de datos del FTP en modo pasivo.
 
-MariaDB (3308) y PHP-FPM (9000) no publican nada: solo son accesibles desde la
+MariaDB (3306) y PHP-FPM (9000) no publican nada: solo son accesibles desde la
 red interna del proyecto.
 
 El modo pasivo necesita su rango publicado porque el servidor abre un puerto alto

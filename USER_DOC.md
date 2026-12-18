@@ -16,6 +16,8 @@ Bonus services:
   files, to upload and download files without logging into the machine.
 - **adminer**: browser-based database management at port 8081.
 - **backup**: scheduled MariaDB backups, stored in the `backup_data` volume.
+- **redis**: WordPress object cache in its own container; it publishes no port
+  and is only reachable from the project's internal network.
 
 ## Starting and stopping
 
@@ -112,8 +114,8 @@ an address the client can reach.
 
 ## Checking that everything works
 
-- `make ps`: all seven containers must show as `Up`: `mariadb`, `wordpress`,
-  `nginx`, `static`, `ftp`, `adminer` and `backup`.
+- `make ps`: all eight containers must show as `Up`: `mariadb`, `wordpress`,
+  `nginx`, `static`, `ftp`, `adminer`, `backup` and `redis`.
 - `make logs`: shows the services' logs in real time.
 - `https://aitorres.42.fr` must load the site without going back to the installer.
 - `http://127.0.0.1:8080` must show the bonus static site.
@@ -196,3 +198,45 @@ afterwards.
 - `make backup_now` must finish with three lines: dump start, file size
   and retention applied.
 - `make backup_ls` must show at least one `.sql.gz` with a non-zero size.
+
+
+## Redis cache (bonus)
+
+Redis keeps WordPress's object cache in memory, so the queries and options the
+site repeats are served without asking MariaDB again. It runs in its own
+container and publishes no port: only WordPress reaches it, over the project's
+internal network.
+
+Nothing has to be configured by hand. On the first start, `init-wordpress.sh`
+writes `WP_REDIS_HOST` and `WP_REDIS_PORT` into `wp-config.php`, installs and
+activates the `redis-cache` plugin and enables the cache.
+
+### Checking that it works
+
+    # Plugin status inside WordPress: Connected, PhpRedis and Ping: 1.
+    make redis_status
+
+    # Empty the cache, request the site and show it refilled.
+    make redis_demo
+
+`make redis_demo` prints the number of keys, empties the cache, shows the `0`,
+requests `https://aitorres.42.fr` and counts again. If the last number is greater
+than zero, WordPress rebuilt the cache with a single visit.
+
+### Listing the cached keys
+
+    # Number of keys and a sample of their names.
+    make redis_ls
+
+The keys carry the `wp:` prefix and are recognisable: `wp:userlogins:<user>`,
+`wp:post-queries:wp_query-...`, `wp:transient:...`.
+
+### Starting and stopping the service
+
+- `make redis_on`: starts the Redis container.
+- `make redis_off`: stops it. WordPress keeps serving the site, only without
+  cache.
+- `make redis_clean`: empties the cache without stopping anything.
+
+The cache is disposable: emptying it or losing it costs nothing, because
+WordPress rebuilds it on the next visit. The real data stays in MariaDB.

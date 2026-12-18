@@ -16,6 +16,8 @@ Servicios del bonus:
   WordPress, para subir y bajar archivos sin entrar en la máquina.
 - **adminer**: gestión de la base de datos desde el navegador en el puerto 8081.
 - **backup**: copias programadas de MariaDB, guardadas en el volumen `backup_data`.
+- **redis**: caché de objetos de WordPress en su propio contenedor; no publica
+  ningún puerto y solo es alcanzable desde la red interna del proyecto.
 
 ## Arrancar y parar
 
@@ -117,8 +119,8 @@ una dirección que el cliente pueda alcanzar.
 
 ## Comprobar que todo funciona
 
-- `make ps`: los siete contenedores deben aparecer en estado `Up`: `mariadb`,
-  `wordpress`, `nginx`, `static`, `ftp`, `adminer` y `backup`.
+- `make ps`: los ocho contenedores deben aparecer en estado `Up`: `mariadb`,
+  `wordpress`, `nginx`, `static`, `ftp`, `adminer`, `backup` y `redis`.
 - `make logs`: muestra los registros de los servicios en tiempo real.
 - `https://aitorres.42.fr` debe cargar el sitio sin volver al instalador.
 - `http://127.0.0.1:8080` debe mostrar el sitio estático del bonus.
@@ -201,3 +203,44 @@ después.
 - `make backup_now` debe terminar con tres líneas: inicio del volcado, tamaño del
   fichero y retención aplicada.
 - `make backup_ls` debe mostrar al menos un `.sql.gz` con tamaño distinto de cero.
+
+
+## Caché Redis (bonus)
+
+Redis guarda en memoria la caché de objetos de WordPress, así que las consultas y
+opciones que el sitio repite se sirven sin volver a preguntar a MariaDB. Corre en
+su propio contenedor y no publica ningún puerto: solo lo alcanza WordPress, por
+la red interna del proyecto.
+
+No hay que configurar nada a mano. En el primer arranque, `init-wordpress.sh`
+escribe `WP_REDIS_HOST` y `WP_REDIS_PORT` en `wp-config.php`, instala y activa el
+plugin `redis-cache` y activa la caché.
+
+### Comprobar que funciona
+
+    # Estado del plugin dentro de WordPress: Connected, PhpRedis y Ping: 1.
+    make redis_status
+
+    # Vacía la caché, pide el sitio y muestra cómo se rellena.
+    make redis_demo
+
+`make redis_demo` imprime el número de claves, vacía la caché, muestra el `0`,
+pide `https://aitorres.42.fr` y vuelve a contar. Si el último número es mayor
+que cero, WordPress reconstruyó la caché con una sola visita.
+
+### Listar las claves cacheadas
+
+    # Número de claves y una muestra de sus nombres.
+    make redis_ls
+
+Las claves llevan el prefijo `wp:` y se reconocen a la vista:
+`wp:userlogins:<usuario>`, `wp:post-queries:wp_query-...`, `wp:transient:...`.
+
+### Arrancar y parar el servicio
+
+- `make redis_on`: arranca el contenedor de Redis.
+- `make redis_off`: lo para. WordPress sigue sirviendo el sitio, solo sin caché.
+- `make redis_clean`: vacía la caché sin parar nada.
+
+La caché es desechable: vaciarla o perderla no cuesta nada, porque WordPress la
+reconstruye en la siguiente visita. Los datos de verdad se quedan en MariaDB.

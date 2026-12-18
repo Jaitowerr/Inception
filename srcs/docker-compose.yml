@@ -32,6 +32,8 @@ services:
       WP_USER: ${WP_USER:?WP_USER is required}
       WP_USER_PASSWORD: ${WP_USER_PASSWORD:?WP_USER_PASSWORD is required}
       WP_USER_EMAIL: ${WP_USER_EMAIL:-aitorres_wd@student.42madrid.com}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     volumes:
       - wordpress_data:/var/www/wordpress
     networks:
@@ -103,6 +105,12 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
     volumes:
       - backup_data:/backups
+    networks:
+      - inception_net
+  redis:
+    build: ./requirements/redis
+    image: redis:1.0
+    restart: always
     networks:
       - inception_net
 

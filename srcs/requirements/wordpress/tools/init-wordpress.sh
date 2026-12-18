@@ -14,6 +14,8 @@ set -e
 : "${WP_USER:?WP_USER is not set}"
 : "${WP_USER_PASSWORD:?WP_USER_PASSWORD is not set}"
 : "${WP_USER_EMAIL:?WP_USER_EMAIL is not set}"
+: "${REDIS_HOST:?REDIS_HOST is not set}"
+: "${REDIS_PORT:?REDIS_PORT is not set}"
 
 WP_PATH="/var/www/wordpress"
 WP_CLI="wp --allow-root --path=${WP_PATH}"
@@ -54,6 +56,7 @@ if [ -f "${WP_PATH}/wp-config.php" ]; then
         "${WP_PATH}/wp-config.php"
 fi
 
+
 attempt=0
 max_attempts=30
 until php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(mysqli_connect(getenv("DB_HOST"), getenv("DB_USER"), getenv("DB_PASSWORD"), getenv("DB_NAME")) ? 0 : 1);' >/dev/null 2>&1; do
@@ -66,6 +69,9 @@ until php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(mysqli_connect(getenv("DB_H
     sleep 2
 done
 echo "MariaDB is reachable."
+
+${WP_CLI} config set WP_REDIS_HOST "${REDIS_HOST}" --type=constant --anchor="require_once ABSPATH" --placement=before
+${WP_CLI} config set WP_REDIS_PORT "${REDIS_PORT}" --type=constant --raw --anchor="require_once ABSPATH" --placement=before
 
 if ! ${WP_CLI} core is-installed >/dev/null 2>&1; then
     echo "Installing WordPress at ${WP_URL}..."
@@ -84,6 +90,13 @@ if ! ${WP_CLI} user get "${WP_USER}" --field=ID >/dev/null 2>&1; then
         --role=subscriber \
         --user_pass="${WP_USER_PASSWORD}"
 fi
+
+if ! ${WP_CLI} plugin is-installed redis-cache >/dev/null 2>&1; then
+    echo "Installing Redis object cache plugin..."
+    ${WP_CLI} plugin install redis-cache --activate
+fi
+
+${WP_CLI} redis enable
 
 chown -R www-data:www-data "${WP_PATH}"
 

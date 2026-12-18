@@ -92,6 +92,7 @@ Todo es de elaboración propia salvo la imagen base:
         ├── ftp/        Dockerfile · conf/
         ├── mariadb/    Dockerfile · conf/ · tools/
         ├── nginx/      Dockerfile · conf/
+        ├── redis/      Dockerfile · conf/
         ├── static/     Dockerfile · conf/
         └── wordpress/  Dockerfile · conf/ · tools/
 ```
@@ -265,7 +266,7 @@ Desde la raíz del repositorio:
 make
 ```
 
-Construye las siete imágenes, crea la red y los volúmenes, y arranca los siete servicios (los tres obligatorios y los cuatro del bonus). Compruébalos con:
+Construye las ocho imágenes, crea la red y los volúmenes, y arranca los ocho servicios (los tres obligatorios y los cinco del bonus). Compruébalos con:
 
 ```bash
 make ps
@@ -362,7 +363,7 @@ Todo se ejecuta desde la raíz y envuelve a `docker compose -p srcs -f srcs/dock
 
 ## 7. Bonus
 
-Cuatro servicios extra, cada uno con su Dockerfile y su contenedor. No tocan ninguna imagen del obligatorio y publican los puertos extra que el proyecto permite en el bonus.
+Cinco servicios extra, cada uno con su Dockerfile y su contenedor. No tocan ninguna imagen del obligatorio y publican los puertos extra que el proyecto permite en el bonus.
 
 | Servicio | Imagen | Para qué | Puerto en el host |
 |---|---|---|---|
@@ -370,6 +371,7 @@ Cuatro servicios extra, cada uno con su Dockerfile y su contenedor. No tocan nin
 | `ftp` | `ftp:1.0` | Servidor FTP sobre el volumen de WordPress | 21 y 21000-21010 |
 | `adminer` | `adminer:1.0` | Cliente web de MariaDB | 8081 |
 | `backup` | `backup:1.0` | Copias automáticas de la base de datos | ninguno |
+| `redis` | `redis:1.0` | Caché de objetos de WordPress | ninguno |
 
 ### Targets del bonus
 
@@ -432,6 +434,61 @@ Un contenedor con `cron` y `mariadb-client` que hace un volcado de la base de da
 Detalle técnico: `cron` no hereda las variables de entorno del contenedor, así que el `entrypoint.sh` escribe las credenciales en `/etc/backup.env` (permisos `0600`) y lo carga la tarea programada.
 
 Restaurar borra y recrea las tablas del volcado, no fusiona datos.
+
+### Redis
+
+Caché de objetos de WordPress en su propio contenedor. WordPress guarda en Redis las consultas y las opciones que repite, y las sirve desde memoria en vez de volver a preguntar a MariaDB.
+
+#### Cómo está construido
+
+| Archivo | Qué hace |
+|---|---|
+| `srcs/requirements/redis/Dockerfile` | Imagen `redis:1.0` sobre `debian:bookworm` con `redis-server`. No publica puertos ni monta volúmenes |
+| `srcs/requirements/redis/conf/redis.conf` | Límite de memoria y política de expulsión `allkeys-lru`: cuando se llena, Redis descarta lo que lleva más tiempo sin usarse |
+| Servicio `redis` en `docker-compose.yml` | `restart: always`, red `inception_net`, sin `ports`, sin volumen y sin `depends_on` |
+| `php-redis` en el Dockerfile de `wordpress` | Extensión de PHP que habla con Redis (el cliente PhpRedis) |
+| `init-wordpress.sh` | Escribe `WP_REDIS_HOST` y `WP_REDIS_PORT` en `wp-config.php`, instala y activa el plugin `redis-cache` y ejecuta `wp redis enable` |
+
+#### Por qué no publica el 6379
+
+Solo lo usa WordPress, y WordPress está en la misma red Docker. Publicarlo lo expondría al host sin necesidad. Se alcanza por nombre de servicio: `redis:6379`.
+
+#### Por qué no tiene volumen
+
+La caché es desechable: si se pierde, WordPress la reconstruye con la siguiente visita. Los datos de verdad siguen en `mariadb_data`.
+
+#### El contenedor y el plugin son dos piezas
+
+El bonus pide un servicio adicional en su propio contenedor, y eso es el servicio `redis`. El plugin `redis-cache` es el cliente que lo usa desde dentro de WordPress: sin el contenedor no habría a quién conectarse, y sin el plugin WordPress no cachearía nada. Las dos piezas están.
+
+#### Comprobar que funciona
+
+```bash
+make redis_status
+```
+
+Debe responder `Status: Connected`, `Client: PhpRedis` y `Ping: 1`.
+
+La prueba de que cachea de verdad es vaciar y ver que se repuebla sola:
+
+```bash
+make redis_demo
+```
+
+Imprime las claves que hay, vacía la caché, enseña el `0`, pide la web y vuelve a contar. Un `40 → 0 → 40` significa que WordPress ha regenerado la caché con una sola visita.
+
+#### Comandos `make`
+
+| Comando | Qué hace |
+|---|---|
+| `make redis_on` | Arranca el contenedor de Redis |
+| `make redis_off` | Lo para. WordPress sigue sirviendo la web, solo sin caché |
+| `make redis_ls` | Cuántas claves hay y una lista de ellas (llevan prefijo `wp:`) |
+| `make redis_clean` | Vacía la caché con `flushall` |
+| `make redis_status` | Estado del plugin dentro de WordPress |
+| `make redis_demo` | Vacía, pide la web y muestra la caché repoblada |
+
+`REDIS_URL` (por defecto `https://aitorres.42.fr`) es la URL que pide `redis_demo` y se puede cambiar sin tocar el Makefile: `make redis_demo REDIS_URL=https://otro.dominio`.
 
 ---
 
@@ -629,6 +686,7 @@ Para llegar al FTP desde fuera de la VM hay que definir `FTP_PASV_ADDRESS` con l
 | Un cambio no se aplica | La imagen es una foto del momento del build | Editar y `make re` |
 | Adminer muestra la página de Debian | `index.html` se sirve antes que `index.php` | Borrarlo en el Dockerfile |
 | FTP conecta pero se cuelga al transferir | El cliente no alcanza la IP pasiva anunciada | Ajustar `FTP_PASV_ADDRESS` |
+| `Unable to locate placement anchor` al arrancar WordPress | `wp config set` busca el comentario estándar de WordPress y el `wp-config.php` generado por el script no lo tiene | Indicar el ancla a mano: `--anchor="require_once ABSPATH" --placement=before` |
 
 ---
 
@@ -646,6 +704,7 @@ Para llegar al FTP desde fuera de la VM hay que definir `FTP_PASV_ADDRESS` con l
 - [WordPress](https://developer.wordpress.org/)
 - [OpenSSL](https://docs.openssl.org/)
 - [vsftpd](https://security.appspot.com/vsftpd.html)
+- [Redis](https://redis.io/docs/latest/)
 
 ### Uso de IA
 

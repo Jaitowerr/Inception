@@ -24,8 +24,10 @@ Servicios del bonus:
   rango 21000-21010.
 - **adminer**: cliente web de MariaDB para el navegador, publicado en el puerto 8081.
 - **backup**: volcados programados de MariaDB guardados en el volumen `backup_data`.
+- **redis**: caché de objetos de WordPress en su propio contenedor, en el puerto
+  6379 de la red interna, sin puerto publicado y sin volumen.
 
-Los siete servicios comparten la red Docker dedicada `inception_net`. Se
+Los ocho servicios comparten la red Docker dedicada `inception_net`. Se
 encuentran entre sí por nombre de servicio. No se usan `network: host` ni `links`.
 
 ## Estructura
@@ -40,6 +42,7 @@ encuentran entre sí por nombre de servicio. No se usan `network: host` ni `link
 - `srcs/requirements/ftp/`: Dockerfile, `vsftpd.conf` y `entrypoint.sh` del servidor FTP.
 - `srcs/requirements/adminer/`: Dockerfile del cliente web de base de datos.
 - `srcs/requirements/backup/`: Dockerfile, planificación de cron y scripts de copia.
+- `srcs/requirements/redis/`: Dockerfile y `redis.conf` del servicio de caché.
 
 ## Configuración local
 
@@ -135,8 +138,8 @@ desde fuera:
 - `21`: canal de control del FTP.
 - `21000-21010`: canal de datos del FTP en modo pasivo.
 
-MariaDB (3306) y PHP-FPM (9000) no publican nada: solo se alcanzan desde la red
-interna del proyecto.
+MariaDB (3306), PHP-FPM (9000) y Redis (6379) no publican nada: solo se alcanzan
+desde la red interna del proyecto.
 
 El modo pasivo necesita que se publique su rango porque el servidor abre un puerto alto
 para cada transferencia y le dice al cliente a cuál conectarse. Si ese rango no es
@@ -157,8 +160,9 @@ El sitio estático no usa TLS: se sirve por HTTP en `http://127.0.0.1:8080`.
 ## Verificación
 
 1. Ejecuta `make`.
-2. Ejecuta `make ps` y confirma que los siete servicios están en estado `Up`:
-   `mariadb`, `wordpress`, `nginx`, `static`, `ftp`, `adminer` y `backup`.
+2. Ejecuta `make ps` y confirma que los ocho servicios están en estado `Up`:
+   `mariadb`, `wordpress`, `nginx`, `static`, `ftp`, `adminer`, `backup` y
+   `redis`.
 3. Abre `https://aitorres.42.fr` y verifica que WordPress carga.
 4. Inicia sesión en `/wp-admin` con una cuenta local de WordPress.
 5. Abre `http://127.0.0.1:8080` y verifica que el sitio estático responde.
@@ -335,3 +339,93 @@ conserva `backup_data`, de modo que las copias siguen disponibles para restaurar
 `make backup_now` ejecuta un volcado inmediato, `make backup_ls` lista las copias y
 `make backup_restore FILE=<copia>` restaura una concreta. Siguen el mismo patrón
 que `static_on`, `static_off`, `ftp_on`, `ftp_off`, `adminer_on` y `adminer_off`.
+
+
+## Bonus: Redis
+
+Caché de objetos de WordPress. Se construye localmente, como el resto, y no
+publica ningún puerto: solo responde a WordPress por la red interna.
+
+### Estructura
+
+- `srcs/requirements/redis/Dockerfile`: imagen `redis:1.0` sobre `debian:bookworm`
+  con `redis-server`.
+- `srcs/requirements/redis/conf/redis.conf`: límite de memoria y política de desalojo.
+- `srcs/docker-compose.yml`: servicio `redis`, con `restart: always`, red
+  `inception_net`, sin `ports`, sin volumen y sin `depends_on`.
+- `srcs/requirements/wordpress/Dockerfile`: extensión `php-redis`, el cliente
+  PhpRedis que WordPress usa para hablar con Redis.
+- `srcs/requirements/wordpress/tools/init-wordpress.sh`: escribe las constantes de
+  Redis, instala y activa el plugin y activa la caché.
+
+### Decisiones de construcción
+
+`maxmemory 128mb` con `allkeys-lru` mantiene la caché acotada: cuando se llena,
+Redis descarta lo que lleva más tiempo sin usarse en lugar de rechazar escrituras.
+Una caché que crece sin límite acaba compitiendo por la memoria de la VM con
+MariaDB y PHP-FPM.
+
+Sin volumen: la caché es desechable y WordPress la reconstruye en la siguiente
+visita. Persistirla solo añadiría un volumen que mantener para datos que se
+pueden regenerar.
+
+Sin puerto publicado: solo lo usa WordPress y ambos están en `inception_net`, así
+que se alcanza como `redis:6379`. Publicarlo lo expondría al host para nada.
+
+Sin `depends_on: redis` en el servicio `wordpress`: el plugin reintenta la
+conexión, así que un Redis que arranque un segundo después no bloquea el sitio.
+El sitio sigue funcionando sin caché hasta que Redis responde.
+
+### Las constantes en wp-config.php
+
+`wp config set` inserta la constante antes de una línea ancla. Por defecto busca
+el comentario estándar de WordPress, que el `wp-config.php` generado por el script
+no tiene, así que abortaba con `Unable to locate placement anchor` y, con `set -e`
+y `restart: always`, el contenedor entraba en un bucle de reinicios. El ancla se
+pasa de forma explícita:
+
+    # Las dos constantes van justo encima del require_once, antes de que cargue wp-settings.php.
+    wp config set WP_REDIS_HOST "$REDIS_HOST" --type=constant --anchor="require_once ABSPATH" --placement=before
+
+La llamada es idempotente: se ejecuta en cada arranque y deja las mismas dos líneas.
+
+### Variables
+
+`REDIS_HOST` y `REDIS_PORT` se definen en el compose para el servicio `wordpress`
+como `redis` y `6379`; no son secretos y no viven en `srcs/.env`. El script exige
+las dos y se detiene con un mensaje claro si falta alguna.
+
+### Verificación
+
+1. `make ps` y confirma que `srcs-redis-1` está `Up` con `6379/tcp` y sin mapeo
+   al host.
+2. `docker compose -f srcs/docker-compose.yml exec redis redis-cli ping` debe
+   responder `PONG`.
+3. `make redis_status` debe responder `Status: Connected`, `Client: PhpRedis` y
+   `Ping: 1`.
+4. `make redis_demo` debe mostrar el conteo pasando de un número positivo a `0` y
+   de vuelta a un número positivo tras la petición.
+5. `make redis_ls` debe listar claves con el prefijo `wp:`.
+
+### Resolución de problemas
+
+- `Warning: 'redis' is not a registered wp command`: el plugin `redis-cache` aún
+  no está activo, así que `wp redis` no existe. Compruébalo con
+  `docker compose -f srcs/docker-compose.yml exec wordpress wp --allow-root --path=/var/www/wordpress plugin list`
+  y confirma que `redis-cache` está `active` y `object-cache.php` es `dropin`.
+- `Unable to locate placement anchor` al arrancar: falta el ancla en la llamada a
+  `wp config set`, como se explica arriba.
+- `dbsize` devuelve `0` justo después de un reinicio: la caché estaba vacía y aún
+  no había llegado ninguna petición. Abre el sitio y vuelve a contar.
+- `--scan --pattern 'wp_*'` no devuelve nada: el separador es dos puntos, no un
+  guion bajo. El prefijo es `wp:`.
+
+### Makefile
+
+`make redis_on` levanta solo el servicio, `make redis_off` lo para,
+`make redis_ls` muestra las claves, `make redis_clean` vacía la caché,
+`make redis_status` muestra el estado del plugin y `make redis_demo` ejecuta la
+secuencia vaciar-pedir-contar. Siguen el mismo patrón que `static_on`,
+`static_off`, `ftp_on`, `ftp_off`, `adminer_on`, `adminer_off`, `backup_on` y
+`backup_off`. `REDIS_URL` (por defecto `https://aitorres.42.fr`) es la URL que
+pide `redis_demo`.

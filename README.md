@@ -56,7 +56,7 @@ The result is a working WordPress at `https://aitorres.42.fr`, with its database
 | `wordpress` | `wordpress:1.0` | WordPress run by PHP-FPM (no NGINX inside) | none |
 | `mariadb` | `mariadb:1.0` | WordPress database | none |
 
-On top of these there are four **bonus** services (`static`, `ftp`, `adminer` and `backup`), described in [section 7](#7-bonus).
+On top of these there are five **bonus** services (`static`, `ftp`, `adminer`, `backup` and `redis`), described in [section 7](#7-bonus).
 
 And around them:
 
@@ -92,6 +92,7 @@ Everything is self-made except the base image:
         ├── ftp/        Dockerfile · conf/
         ├── mariadb/    Dockerfile · conf/ · tools/
         ├── nginx/      Dockerfile · conf/
+        ├── redis/      Dockerfile · conf/
         ├── static/     Dockerfile · conf/
         └── wordpress/  Dockerfile · conf/ · tools/
 ```
@@ -265,7 +266,7 @@ From the repository root:
 make
 ```
 
-It builds the seven images, creates the network and the volumes, and starts the seven services (the three mandatory ones and the four bonus ones). Check them with:
+It builds the eight images, creates the network and the volumes, and starts the eight services (the three mandatory ones and the five bonus ones). Check them with:
 
 ```bash
 make ps
@@ -362,7 +363,7 @@ Everything is run from the root and wraps `docker compose -p srcs -f srcs/docker
 
 ## 7. Bonus
 
-Four extra services, each with its own Dockerfile and container. They do not touch any of the mandatory images and publish the extra ports the project allows for the bonus.
+Five extra services, each with its own Dockerfile and container. They do not touch any of the mandatory images and publish the extra ports the project allows for the bonus.
 
 | Service | Image | Purpose | Host port |
 |---|---|---|---|
@@ -370,6 +371,7 @@ Four extra services, each with its own Dockerfile and container. They do not tou
 | `ftp` | `ftp:1.0` | FTP server over the WordPress volume | 21 and 21000-21010 |
 | `adminer` | `adminer:1.0` | Web client for MariaDB | 8081 |
 | `backup` | `backup:1.0` | Automatic database backups | none |
+| `redis` | `redis:1.0` | WordPress object cache | none |
 
 ### Bonus targets
 
@@ -387,6 +389,11 @@ Four extra services, each with its own Dockerfile and container. They do not tou
 | `make backup_ls` | Lists the stored backups |
 | `make backup_restore FILE=<name>.sql.gz` | Restores a backup |
 | `make backup_clean` | Deletes all backups without removing the volume |
+| `make redis_on` / `make redis_off` | Starts or stops Redis |
+| `make redis_ls` | Shows the number of cached keys and lists some of them |
+| `make redis_clean` | Empties the Redis cache |
+| `make redis_status` | Shows the Redis plugin status inside WordPress |
+| `make redis_demo` | Empties the cache, requests the site and shows it refilled |
 
 ### Static site
 
@@ -432,6 +439,61 @@ Why a separate volume? It keeps the backups independent from the database's data
 Technical detail: `cron` does not inherit the container's environment variables, so `entrypoint.sh` writes the credentials to `/etc/backup.env` (permissions `0600`) and the scheduled job loads it.
 
 Restoring drops and recreates the tables in the dump; it does not merge data.
+
+### Redis
+
+WordPress object cache in its own container. WordPress stores frequently repeated queries and options in Redis and serves them from memory instead of asking MariaDB again.
+
+#### How it is built
+
+| File | What it does |
+|---|---|
+| `srcs/requirements/redis/Dockerfile` | `redis:1.0` image based on `debian:bookworm` with `redis-server`. It publishes no ports and mounts no volumes |
+| `srcs/requirements/redis/conf/redis.conf` | Memory limit and `allkeys-lru` eviction policy: when full, Redis discards the least recently used data |
+| `redis` service in `docker-compose.yml` | `restart: always`, `inception_net` network, no `ports`, no volume and no `depends_on` |
+| `php-redis` in the `wordpress` Dockerfile | PHP extension that communicates with Redis (the PhpRedis client) |
+| `init-wordpress.sh` | Writes `WP_REDIS_HOST` and `WP_REDIS_PORT` to `wp-config.php`, installs and activates the `redis-cache` plugin, and runs `wp redis enable` |
+
+#### Why it does not publish port 6379
+
+Only WordPress uses it, and WordPress is on the same Docker network. Publishing it would expose it to the host unnecessarily. It is reached by service name: `redis:6379`.
+
+#### Why it has no volume
+
+The cache is disposable: if it is lost, WordPress rebuilds it on the next visit. The actual data remains in `mariadb_data`.
+
+#### The container and the plugin are two separate pieces
+
+The bonus requires an additional service in its own container: that is the `redis` service. The `redis-cache` plugin is the client that uses it from inside WordPress. Without the container, there would be no Redis service to connect to; without the plugin, WordPress would not cache anything. Both pieces are in place.
+
+#### Checking that it works
+
+```bash
+make redis_status
+```
+
+It should report `Status: Connected`, `Client: PhpRedis` and `Ping: 1`.
+
+To prove that caching works, empty the cache and watch it refill:
+
+```bash
+make redis_demo
+```
+
+The demo prints the current key count, empties the cache, shows `0`, requests the site and counts again. A result such as `40 → 0 → 40` means WordPress rebuilt the cache after a single visit.
+
+#### `make` commands
+
+| Command | What it does |
+|---|---|
+| `make redis_on` | Starts the Redis container |
+| `make redis_off` | Stops it. WordPress keeps serving the site, only without the cache |
+| `make redis_ls` | Shows how many keys there are and lists some of them (they use the `wp:` prefix) |
+| `make redis_clean` | Empties the cache with `flushall` |
+| `make redis_status` | Shows the plugin status inside WordPress |
+| `make redis_demo` | Empties the cache, requests the site and shows it refilled |
+
+`REDIS_URL` (default `https://aitorres.42.fr`) is the URL requested by `redis_demo`. It can be changed without editing the Makefile: `make redis_demo REDIS_URL=https://other.domain`.
 
 ---
 
@@ -629,6 +691,7 @@ To reach the FTP server from outside the VM, set `FTP_PASV_ADDRESS` to the VM's 
 | A change is not applied | The image is a snapshot taken at build time | Edit and `make re` |
 | Adminer shows the Debian page | `index.html` is served before `index.php` | Delete it in the Dockerfile |
 | FTP connects but hangs on transfer | The client cannot reach the announced passive IP | Adjust `FTP_PASV_ADDRESS` |
+| `Unable to locate placement anchor` when WordPress starts | `wp config set` looks for the standard WordPress comment, which is absent from the `wp-config.php` generated by the script | Pass the anchor explicitly: `--anchor="require_once ABSPATH" --placement=before` |
 
 ---
 
@@ -646,6 +709,7 @@ To reach the FTP server from outside the VM, set `FTP_PASV_ADDRESS` to the VM's 
 - [WordPress](https://developer.wordpress.org/)
 - [OpenSSL](https://docs.openssl.org/)
 - [vsftpd](https://security.appspot.com/vsftpd.html)
+- [Redis](https://redis.io/docs/latest/)
 
 ### AI usage
 

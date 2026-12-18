@@ -346,7 +346,7 @@ Cuatro servicios extra, cada uno con su Dockerfile y su contenedor. No tocan nin
 | Servicio | Imagen | Para qué | Puerto en el host |
 |---|---|---|---|
 | `static` | `static:1.0` | Web estática en HTML | 8080 |
-| `ftp` | `ftp:1.0` | Servidor FTP sobre el volumen de WordPress | 21 y 21000-21010 |
+| `ftp` | `ftp:1.0` | Servidor FTP sobre el volumen de WordPress | 2121 y 21000-21010 |
 | `adminer` | `adminer:1.0` | Cliente web de MariaDB | 8081 |
 | `backup` | `backup:1.0` | Copias automáticas de la base de datos | ninguno |
 
@@ -376,7 +376,7 @@ Para cambiar el puerto (por ejemplo al 4444), edita el `ports:` del servicio `st
 Un servidor `vsftpd` cuya raíz **es** la raíz de WordPress: lo que subes por FTP aparece en el sitio, y lo que hay en el sitio lo puedes bajar. Monta `wordpress_data` en lectura y escritura.
 
 - Sin acceso anónimo; usuario enjaulado en su carpeta.
-- El FTP usa dos conexiones: control por el 21 y datos por otro puerto. En modo pasivo el servidor abre un puerto alto y se lo dice al cliente, por eso se publica el rango 21000-21010. La dirección que anuncia es `pasv_address` (por defecto `127.0.0.1`, se cambia con `FTP_PASV_ADDRESS` sin reconstruir la imagen).
+- El FTP usa dos conexiones: control por el 2121 y datos por otro puerto. En modo pasivo el servidor abre un puerto alto y se lo dice al cliente, por eso se publica el rango 21000-21010. La dirección que anuncia es `pasv_address` (por defecto `127.0.0.1`, se cambia con `FTP_PASV_ADDRESS` sin reconstruir la imagen).
 - Los archivos subidos quedan como `ftpuser` con permisos `644`: WordPress puede leerlos pero no reescribirlos. Los archivos de WordPress (`www-data`) no los puede borrar: el `DELE` responde `550`, que es lo correcto.
 - `docker compose logs ftp` sale vacío aunque funcione (vsftpd usa syslog); la prueba real es conectarse.
 
@@ -480,7 +480,7 @@ El FTP usa dos conexiones: una de control y otra de datos. En modo pasivo el ser
 
 | Puerto | Para qué |
 |---|---|
-| `21` | Canal de control |
+| `2121` | Canal de control |
 | `21000-21010` | Canal de datos en modo pasivo |
 
 El servidor anuncia una IP en esa respuesta. Si el cliente no la alcanza, la conexión de control funciona pero la transferencia se queda colgada. Por eso `vsftpd.conf` lleva `pasv_address=127.0.0.1` por defecto, y `entrypoint.sh` lo reescribe al arrancar si existe `FTP_PASV_ADDRESS`. Así la misma imagen sirve en local y desde otra máquina sin reconstruir nada.
@@ -517,7 +517,7 @@ docker compose -f srcs/docker-compose.yml up -d ftp
 docker compose -f srcs/docker-compose.yml ps
 ```
 
-El contenedor `srcs-ftp-1` debe aparecer en `Up` con el 21 y el rango 21000-21010 publicados.
+El contenedor `srcs-ftp-1` debe aparecer en `Up` con el 2121 y el rango 21000-21010 publicados.
 
 `docker compose logs ftp` sale vacío aunque todo funcione: vsftpd registra por syslog y el contenedor no lleva demonio syslog. La prueba real es conectarse, no mirar los logs.
 
@@ -627,11 +627,11 @@ Es lo que ejecutan los targets de `make` por debajo. Sustituye `<FTP_PASSWORD>` 
 | Listar | `curl -s --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/` |
 | Borrar | `curl -v --user ftpuser:<FTP_PASSWORD> ftp://127.0.0.1/ -Q 'DELE granjero.txt'` |
 
-Si prefieres un cliente gráfico, FileZilla (u otro) sirve igual: host `127.0.0.1`, puerto `21`, usuario y contraseña del `.env`, y modo pasivo.
+Si prefieres un cliente gráfico, FileZilla (u otro) sirve igual: host `127.0.0.1`, puerto `2121`, usuario y contraseña del `.env`, y modo pasivo.
 
 ### Conectar desde otra máquina
 
-Para llegar al FTP desde fuera de la VM hay que definir `FTP_PASV_ADDRESS` con la IP de la VM en `srcs/.env` y recrear el contenedor (`make re`). Con eso el servidor anuncia una dirección que el cliente sí alcanza. Si hay NAT de por medio, además hay que reenviar el puerto 21 y el rango 21000-21010.
+Para llegar al FTP desde fuera de la VM hay que definir `FTP_PASV_ADDRESS` con la IP de la VM en `srcs/.env` y recrear el contenedor (`make re`). Con eso el servidor anuncia una dirección que el cliente sí alcanza. Si hay NAT de por medio, además hay que reenviar el puerto 2121 y el rango 21000-21010.
 
 
 ## 10. Recursos y uso de IA

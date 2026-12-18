@@ -20,7 +20,7 @@ Bonus services:
   published on the host's 8080. It uses no PHP, no database, no TLS
   and no volumes.
 - **ftp**: vsftpd server that gives read and write access to the WordPress
-  volume over FTP, with the control channel on 21 and the passive data channel in the
+  volume over FTP, with the control channel on 2121 and the passive data channel in the
   range 21000-21010.
 - **adminer**: browser-based MariaDB client, published on port 8081.
 - **backup**: scheduled MariaDB dumps stored in the `backup_data` volume.
@@ -132,7 +132,7 @@ on the host:
 - `443`: NGINX, the site's HTTPS entry.
 - `8080`: bonus static site, towards port 80 of its container.
 - `8081`: bonus Adminer interface.
-- `21`: FTP control channel.
+- `2121`: FTP control channel.
 - `21000-21010`: FTP data channel in passive mode.
 
 MariaDB (3306) and PHP-FPM (9000) publish nothing: they are only reachable from the

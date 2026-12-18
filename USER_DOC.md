@@ -66,7 +66,7 @@ can download. There is no separate folder that then has to be copied by hand.
 With a graphical client such as FileZilla:
 
 - Server: `127.0.0.1`
-- Port: `21`
+- Port: `2121`
 - User and password: those of `FTP_USER` and `FTP_PASSWORD` in `srcs/.env`
 - Transfer mode: passive
 
@@ -103,7 +103,7 @@ permissions have to be adjusted inside the container.
 
 ### If the connection hangs
 
-FTP uses two connections: a control one on port 21 and a data one. In
+FTP uses two connections: a control one on port 2121 and a data one. In
 passive mode the server opens a high port from the range 21000-21010 and tells the
 client which one to connect to. If that range is not reachable, the control connection
 works but the transfer is left waiting. In that case, check

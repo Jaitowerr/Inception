@@ -20,7 +20,7 @@ Servicios del bonus:
   contenedor, publicado en el 8080 del host. No usa PHP, ni base de datos, ni TLS,
   ni volúmenes.
 - **ftp**: servidor vsftpd que da acceso de lectura y escritura al volumen de
-  WordPress por FTP, con canal de control en el 21 y canal de datos pasivo en el
+  WordPress por FTP, con canal de control en el 2121 y canal de datos pasivo en el
   rango 21000-21010.
 - **adminer**: cliente MariaDB en el navegador, publicado en el puerto 8081.
 - **backup**: copias programadas de MariaDB guardadas en el volumen `backup_data`.
@@ -121,7 +121,7 @@ alcanzables desde fuera:
 - `443`: NGINX, entrada HTTPS del sitio.
 - `8080`: sitio estático del bonus, hacia el puerto 80 de su contenedor.
 - `8081`: interfaz Adminer del bonus.
-- `21`: canal de control del FTP.
+- `2121`: canal de control del FTP.
 - `21000-21010`: canal de datos del FTP en modo pasivo.
 
 MariaDB (3306) y PHP-FPM (9000) no publican nada: solo son accesibles desde la

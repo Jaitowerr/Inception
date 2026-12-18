@@ -67,7 +67,7 @@ ftp_off:
 ENV_FILE = srcs/.env
 FTP_USER = $(shell grep -sE '^FTP_USER=' $(ENV_FILE) | cut -d= -f2-)
 FTP_PASSWORD = $(shell grep -sE '^FTP_PASSWORD=' $(ENV_FILE) | cut -d= -f2-)
-FTP_PORT ?= 2121
+FTP_PORT ?= 21
 
 ftp_env:
 	@test -n "$(FILE)" || { printf 'Usage: make ftp_env FILE=<path>\n'; exit 1; }

@@ -71,7 +71,7 @@ puedes descargar. No hay una carpeta aparte que luego haya que copiar a mano.
 Con un cliente gráfico como FileZilla:
 
 - Servidor: `127.0.0.1`
-- Puerto: `2121`
+- Puerto: `21`
 - Usuario y contraseña: los de `FTP_USER` y `FTP_PASSWORD` de `srcs/.env`
 - Modo de transferencia: pasivo
 
@@ -108,7 +108,7 @@ que ajustar sus permisos dentro del contenedor.
 
 ### Si la conexión se queda colgada
 
-El FTP usa dos conexiones: una de control por el puerto 2121 y otra de datos. En
+El FTP usa dos conexiones: una de control por el puerto 21 y otra de datos. En
 modo pasivo el servidor abre un puerto alto del rango 21000-21010 y le dice al
 cliente a cuál conectarse. Si ese rango no es alcanzable, la conexión de control
 funciona pero la transferencia se queda esperando. En ese caso hay que revisar

@@ -1,7 +1,4 @@
-.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_on backup_off backup_now backup_ls backup_restore backup_clean
-
-
-
+.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_on backup_off backup_now backup_ls backup_restore backup_clean redis_on redis_off
 
 
 NAME = inception
@@ -121,7 +118,13 @@ backup_clean:
 	$(COMPOSE) exec backup sh -c 'rm -f /backups/*.sql.gz'
 	@echo "Backups removed; the backup_data volume remains mounted"
 
+redis_on:
+	$(COMPOSE) up -d redis
+	@printf '\033[1;32mRedis:\033[0m cache running on the internal network (port 6379, not published)\n'
 
+redis_off:
+	$(COMPOSE) stop redis
+	@echo "Redis stopped: WordPress keeps working, only without object cache"
 
 
 help:
@@ -148,5 +151,7 @@ help:
 	@printf '  \033[1mbackup_ls\033[0m   Lists the backups stored in backup_data.\n'
 	@printf '  \033[1mbackup_restore\033[0m  Restores a backup: make backup_restore FILE=<backup.sql.gz>.\n'
 	@printf '  \033[1mbackup_clean\033[0m  	Deletes all backups from the volume without removing it.\n'
+	@printf '  \033[1mredis_on\033[0m  		Starts Redis object cache (bonus).\n'
+	@printf '  \033[1mredis_off\033[0m 		Stops Redis object cache (bonus).\n'
 	@printf '  \033[1mhelp\033[0m    		Shows this help.\n'
 	

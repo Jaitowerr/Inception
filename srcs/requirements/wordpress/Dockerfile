@@ -23,6 +23,6 @@ COPY conf/www.conf /etc/php/8.2/fpm/pool.d/www.conf
 COPY tools/init-wordpress.sh /usr/local/bin/init-wordpress.sh
 RUN chmod +x /usr/local/bin/init-wordpress.sh
 
-EXPOSE 9009
+EXPOSE 9000
 
 ENTRYPOINT ["/usr/local/bin/init-wordpress.sh"]

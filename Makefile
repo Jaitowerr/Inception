@@ -67,21 +67,22 @@ ftp_off:
 ENV_FILE = srcs/.env
 FTP_USER = $(shell grep -sE '^FTP_USER=' $(ENV_FILE) | cut -d= -f2-)
 FTP_PASSWORD = $(shell grep -sE '^FTP_PASSWORD=' $(ENV_FILE) | cut -d= -f2-)
+FTP_PORT ?= 21
 
 ftp_env:
 	@test -n "$(FILE)" || { printf 'Usage: make ftp_env FILE=<path>\n'; exit 1; }
-	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' -T '$(FILE)' 'ftp://127.0.0.1/$(notdir $(FILE))'
+	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' -T '$(FILE)' 'ftp://127.0.0.1:$(FTP_PORT)/$(notdir $(FILE))'
 
 ftp_down:
 	@test -n "$(FILE)" || { printf 'Usage: make ftp_down FILE=<name>\n'; exit 1; }
-	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/$(FILE)' -o '$(FILE)'
+	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1:$(FTP_PORT)/$(FILE)' -o '$(FILE)'
 
 ftp_dele:
 	@test -n "$(FILE)" || { printf 'Usage: make ftp_dele FILE=<name>\n'; exit 1; }
-	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/' -Q 'DELE $(FILE)'
+	curl -v --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1:$(FTP_PORT)/' -Q 'DELE $(FILE)'
 
 ftp_ls:
-	curl -s --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1/'
+	curl -s --user '$(FTP_USER):$(FTP_PASSWORD)' 'ftp://127.0.0.1:$(FTP_PORT)/'
 
 
 adminer_on:

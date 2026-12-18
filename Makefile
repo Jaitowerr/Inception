@@ -1,4 +1,4 @@
-.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_on backup_off backup_now backup_ls backup_restore backup_clean redis_on redis_off
+.PHONY: all up build down re ps logs reset help static_on static_off ftp_on ftp_off adminer_on adminer_off backup_on backup_off backup_now backup_ls backup_restore backup_clean redis_on redis_off redis_ls redis_clean redis_status redis_demo
 
 
 NAME = inception
@@ -118,6 +118,8 @@ backup_clean:
 	$(COMPOSE) exec backup sh -c 'rm -f /backups/*.sql.gz'
 	@echo "Backups removed; the backup_data volume remains mounted"
 
+REDIS_URL ?= https://aitorres.42.fr
+
 redis_on:
 	$(COMPOSE) up -d redis
 	@printf '\033[1;32mRedis:\033[0m cache running on the internal network (port 6379, not published)\n'
@@ -125,6 +127,28 @@ redis_on:
 redis_off:
 	$(COMPOSE) stop redis
 	@echo "Redis stopped: WordPress keeps working, only without object cache"
+
+redis_ls:
+	$(COMPOSE) exec redis redis-cli dbsize
+	$(COMPOSE) exec redis redis-cli --scan | head -20
+
+redis_clean:
+	$(COMPOSE) exec redis redis-cli flushall
+	@echo "Redis cache emptied: WordPress refills it on the next request"
+
+redis_status:
+	$(COMPOSE) exec wordpress wp --allow-root --path=/var/www/wordpress redis status
+
+redis_demo:
+	@printf '\033[1;33m1) Cached keys before:\033[0m\n'
+	$(COMPOSE) exec redis redis-cli dbsize
+	@printf '\033[1;33m2) Emptying the cache:\033[0m\n'
+	$(COMPOSE) exec redis redis-cli flushall
+	$(COMPOSE) exec redis redis-cli dbsize
+	@printf '\033[1;33m3) Requesting %s:\033[0m\n' '$(REDIS_URL)'
+	curl -sk '$(REDIS_URL)' -o /dev/null
+	@printf '\033[1;33m4) Cached keys after one visit:\033[0m\n'
+	$(COMPOSE) exec redis redis-cli dbsize
 
 
 help:
@@ -137,21 +161,25 @@ help:
 	@printf '  \033[1mps\033[0m      		Shows the status of the containers.\n'
 	@printf '  \033[1mlogs\033[0m    		Follows the logs for all services.\n'
 	@printf '  \033[1mreset\033[0m   		Removes MariaDB and WordPress data while keeping backups. Then run make up.\n'
-	@printf '  \033[1mstatic_on\033[0m   	Starts the static site (bonus).\n'
-	@printf '  \033[1mstatic_off\033[0m   	Stops the static site (bonus).\n'
+	@printf '  \033[1mstatic_on\033[0m   		Starts the static site (bonus).\n'
+	@printf '  \033[1mstatic_off\033[0m   		Stops the static site (bonus).\n'
 	@printf '  \033[1mftp_on\033[0m   		Starts FTP (bonus).\n'
 	@printf '  \033[1mftp_off\033[0m   		Stops FTP (bonus).\n'
 	@printf '  \033[1mftp_env\033[0m   		Uploads a file to the volume: make ftp_env FILE=<path>.\n'
 	@printf '  \033[1mftp_down\033[0m  		Downloads a file from the volume: make ftp_down FILE=<name>.\n'
 	@printf '  \033[1mftp_ls\033[0m    		Lists the volume root over FTP.\n'
 	@printf '  \033[1mftp_dele\033[0m  		Deletes a file from the volume: make ftp_dele FILE=<name>.\n'
-	@printf '  \033[1madminer_on\033[0m  	Starts Adminer and displays its URL.\n'
-	@printf '  \033[1madminer_off\033[0m 	Stops Adminer; other services keep running.\n'
-	@printf '  \033[1mbackup_now\033[0m  Creates a MariaDB backup immediately.\n'
-	@printf '  \033[1mbackup_ls\033[0m   Lists the backups stored in backup_data.\n'
-	@printf '  \033[1mbackup_restore\033[0m  Restores a backup: make backup_restore FILE=<backup.sql.gz>.\n'
+	@printf '  \033[1madminer_on\033[0m  		Starts Adminer and displays its URL.\n'
+	@printf '  \033[1madminer_off\033[0m 		Stops Adminer; other services keep running.\n'
+	@printf '  \033[1mbackup_now\033[0m  		Creates a MariaDB backup immediately.\n'
+	@printf '  \033[1mbackup_ls\033[0m   		Lists the backups stored in backup_data.\n'
+	@printf '  \033[1mbackup_restore\033[0m 	Restores a backup: make backup_restore FILE=<backup.sql.gz>.\n'
 	@printf '  \033[1mbackup_clean\033[0m  	Deletes all backups from the volume without removing it.\n'
 	@printf '  \033[1mredis_on\033[0m  		Starts Redis object cache (bonus).\n'
 	@printf '  \033[1mredis_off\033[0m 		Stops Redis object cache (bonus).\n'
+	@printf '  \033[1mredis_ls\033[0m   		Shows how many keys Redis holds and lists some of them.\n'
+	@printf '  \033[1mredis_clean\033[0m  		Empties the Redis cache; WordPress refills it on the next visit.\n'
+	@printf '  \033[1mredis_status\033[0m 		Shows the plugin connection status (Connected, PhpRedis, Ping).\n'
+	@printf '  \033[1mredis_demo\033[0m   		Empty, request the site and show the cache refilled: the defense demo.\n'
 	@printf '  \033[1mhelp\033[0m    		Shows this help.\n'
 	

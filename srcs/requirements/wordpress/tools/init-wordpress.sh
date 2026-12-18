@@ -14,6 +14,8 @@ set -e
 : "${WP_USER:?WP_USER is not set}"
 : "${WP_USER_PASSWORD:?WP_USER_PASSWORD is not set}"
 : "${WP_USER_EMAIL:?WP_USER_EMAIL is not set}"
+: "${REDIS_HOST:?REDIS_HOST is not set}"
+: "${REDIS_PORT:?REDIS_PORT is not set}"
 
 WP_PATH="/var/www/wordpress"
 WP_CLI="wp --allow-root --path=${WP_PATH}"
@@ -53,6 +55,9 @@ if [ -f "${WP_PATH}/wp-config.php" ]; then
         -e "s|^define('DB_HOST',.*|define('DB_HOST', '${DB_HOST}');|" \
         "${WP_PATH}/wp-config.php"
 fi
+
+${WP_CLI} config set WP_REDIS_HOST "${REDIS_HOST}" --type=constant
+${WP_CLI} config set WP_REDIS_PORT "${REDIS_PORT}" --type=constant --raw
 
 attempt=0
 max_attempts=30

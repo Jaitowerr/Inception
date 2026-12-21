@@ -2,6 +2,5 @@
 debian.zip
 debian-13.8.0-amd64-netinst.iso
 .env
-.CLAVES_DE_INCEPTION.md
-correcion INCEPTION.pdf
-.gitignore
+
+# .gitignore

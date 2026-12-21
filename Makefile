@@ -18,6 +18,7 @@ all: up
 
 up:
 	$(INTRO)
+	@test -d "$(HOME)/data/docker/tmp" || { mkdir -p "$(HOME)/data/docker" && sudo systemctl restart docker; }
 	$(COMPOSE) up -d --build
 
 build:
@@ -30,6 +31,7 @@ down:
 
 re: down
 	$(INTRO)
+	@test -d "$(HOME)/data/docker/tmp" || { mkdir -p "$(HOME)/data/docker" && sudo systemctl restart docker; }
 	$(COMPOSE) up -d --build
 
 ps:
@@ -182,4 +184,3 @@ help:
 	@printf '  \033[1mredis_status\033[0m 		Shows the plugin connection status (Connected, PhpRedis, Ping).\n'
 	@printf '  \033[1mredis_demo\033[0m   		Empty, request the site and show the cache refilled: the defense demo.\n'
 	@printf '  \033[1mhelp\033[0m    		Shows this help.\n'
-	
